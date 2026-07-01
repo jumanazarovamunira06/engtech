@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SpeakAI Backend Dashboard</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            color: #1e293b;
+        }
+
+        .navbar {
+            background: #111827;
+            color: white;
+            padding: 18px 70px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 26px;
+            font-weight: bold;
+            color: #8b5cf6;
+        }
+
+        .nav a {
+            color: white;
+            text-decoration: none;
+            margin-left: 25px;
+            font-weight: 500;
+        }
+
+        .hero {
+            padding: 80px 70px;
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 40px;
+            align-items: center;
+        }
+
+        .hero h1 {
+            font-size: 56px;
+            line-height: 1.1;
+            margin-bottom: 20px;
+        }
+
+        .hero p {
+            font-size: 19px;
+            color: #475569;
+            line-height: 1.7;
+            margin-bottom: 30px;
+        }
+
+        .buttons a {
+            display: inline-block;
+            padding: 14px 24px;
+            border-radius: 12px;
+            text-decoration: none;
+            margin-right: 12px;
+            font-weight: bold;
+        }
+
+        .primary {
+            background: #7c3aed;
+            color: white;
+        }
+
+        .secondary {
+            background: white;
+            color: #111827;
+            border: 1px solid #e5e7eb;
+        }
+
+        .chat-card {
+            background: white;
+            padding: 30px;
+            border-radius: 28px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.1);
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 15px;
+            background: #f1f5f9;
+        }
+
+        .ai {
+            background: #ede9fe;
+            color: #4c1d95;
+        }
+
+        .section {
+            padding: 40px 70px;
+        }
+
+        .section h2 {
+            font-size: 34px;
+            margin-bottom: 25px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
+        }
+
+        .card {
+            background: white;
+            padding: 28px;
+            border-radius: 22px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        .card h3 {
+            color: #7c3aed;
+            margin-bottom: 12px;
+        }
+
+        .card p {
+            color: #475569;
+            line-height: 1.6;
+            margin-bottom: 18px;
+        }
+
+        .card a {
+            text-decoration: none;
+            color: white;
+            background: #111827;
+            padding: 10px 16px;
+            border-radius: 10px;
+            display: inline-block;
+            font-size: 14px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 22px;
+        }
+
+        .stat {
+            background: #111827;
+            color: white;
+            padding: 25px;
+            border-radius: 22px;
+        }
+
+        .stat h3 {
+            font-size: 32px;
+            color: #a78bfa;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 30px;
+            color: #64748b;
+        }
+
+        @media (max-width: 900px) {
+            .hero {
+                grid-template-columns: 1fr;
+                padding: 40px 25px;
+            }
+
+            .navbar {
+                padding: 18px 25px;
+            }
+
+            .grid, .stats {
+                grid-template-columns: 1fr;
+            }
+
+            .section {
+                padding: 30px 25px;
+            }
+
+            .hero h1 {
+                font-size: 40px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <div class="logo">SpeakAI</div>
+        <div class="nav">
+            <a href="/admin/">Admin</a>
+            <a href="/users/api/profiles/">Profiles</a>
+            <a href="/chat/api/sessions/">Sessions</a>
+            <a href="/chat/api/messages/">Messages</a>
+        </div>
+    </div>
+
+    <section class="hero">
+        <div>
+            <h1>AI Speaking Partner Backend</h1>
+            <p>
+                SpeakAI helps users build English speaking confidence through
+                daily conversations, feedback, analytics and progress tracking.
+            </p>
+            <div class="buttons">
+                <a href="/chat/api/sessions/" class="primary">Start Session API</a>
+                <a href="/admin/" class="secondary">Open Admin Panel</a>
+            </div>
+        </div>
+
+        <div class="chat-card">
+            <div class="message">
+                <b>User:</b> I want speak English better.
+            </div>
+            <div class="message ai">
+                <b>AI:</b> Great start! You can say: “I want to speak English better.”
+            </div>
+            <div class="message">
+                <b>Feedback:</b> Practice simple daily sentences every day.
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>Backend Modules</h2>
+
+        <div class="grid">
+            <div class="card">
+                <h3>Profile API</h3>
+                <p>User learning profile, stage, daily goal, streak, XP and language settings.</p>
+                <a href="/users/api/profiles/">Open API</a>
+            </div>
+
+            <div class="card">
+                <h3>Speaking Sessions</h3>
+                <p>Stores each speaking practice session connected to the user.</p>
+                <a href="/chat/api/sessions/">Open API</a>
+            </div>
+
+            <div class="card">
+                <h3>Messages</h3>
+                <p>Stores user and AI messages, message type and correction status.</p>
+                <a href="/chat/api/messages/">Open API</a>
+            </div>
+
+            <div class="card">
+                <h3>Feedback</h3>
+                <p>AI feedback: grammar, fluency, vocabulary, pronunciation and suggestions.</p>
+                <a href="/admin/chat/sessionfeedback/">Open Admin</a>
+            </div>
+
+            <div class="card">
+                <h3>Analytics</h3>
+                <p>Daily, weekly and monthly user speaking progress statistics.</p>
+                <a href="/admin/analytics/">Open Admin</a>
+            </div>
+
+            <div class="card">
+                <h3>Speaking Stages</h3>
+                <p>Four speaking stages from simple greetings to advanced public speaking.</p>
+                <a href="/admin/levels/speakingstage/">Open Admin</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>Current MVP Progress</h2>
+
+        <div class="stats">
+            <div class="stat">
+                <h3>7+</h3>
+                <p>Database Models</p>
+            </div>
+
+            <div class="stat">
+                <h3>3</h3>
+                <p>Working APIs</p>
+            </div>
+
+            <div class="stat">
+                <h3>4</h3>
+                <p>Speaking Stages</p>
+            </div>
+
+            <div class="stat">
+                <h3>AI</h3>
+                <p>Ready Architecture</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="footer">
+        SpeakAI Backend MVP · Django · DRF · AI Speaking Platform
+    </div>
+
+</body>
+</html>
