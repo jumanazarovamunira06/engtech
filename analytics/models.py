@@ -12,6 +12,14 @@ class DailyAnalytics(models.Model):
     new_words = models.IntegerField(default=0)
     xp_earned = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        constraints= [
+            models.UniqueConstraint(
+                fields=['user','date'],
+                name='unique_daily_analytics_per_user'
+            )
+        ]
    
 
     def __str__(self):

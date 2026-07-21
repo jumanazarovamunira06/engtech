@@ -1,303 +1,365 @@
+{% load static %}
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uz">
 <head>
     <meta charset="UTF-8">
-    <title>SpeakAI Backend Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SpeakAI</title>
+
     <style>
         * {
-            box-sizing: border-box;
             margin: 0;
             padding: 0;
+            box-sizing: border-box;
         }
 
         body {
             font-family: Arial, sans-serif;
-            background: #f4f7fb;
-            color: #1e293b;
+            background: #f7f9fc;
+            color: #1f2937;
         }
 
         .navbar {
-            background: #111827;
-            color: white;
-            padding: 18px 70px;
+            width: 100%;
+            padding: 20px 8%;
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            justify-content: space-between;
+            background: white;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
         }
 
         .logo {
-            font-size: 26px;
+            font-size: 28px;
             font-weight: bold;
-            color: #8b5cf6;
+            color: #2563eb;
         }
 
-        .nav a {
-            color: white;
-            text-decoration: none;
-            margin-left: 25px;
-            font-weight: 500;
-        }
-
-        .hero {
-            padding: 80px 70px;
-            display: grid;
-            grid-template-columns: 1.2fr 1fr;
-            gap: 40px;
+        .nav-links {
+            display: flex;
+            gap: 25px;
             align-items: center;
         }
 
-        .hero h1 {
-            font-size: 56px;
-            line-height: 1.1;
-            margin-bottom: 20px;
-        }
-
-        .hero p {
-            font-size: 19px;
-            color: #475569;
-            line-height: 1.7;
-            margin-bottom: 30px;
-        }
-
-        .buttons a {
-            display: inline-block;
-            padding: 14px 24px;
-            border-radius: 12px;
+        .nav-links a {
             text-decoration: none;
-            margin-right: 12px;
+            color: #374151;
+            font-weight: 600;
+        }
+
+        .nav-links a:hover {
+            color: #2563eb;
+        }
+
+        .login-btn {
+            padding: 10px 20px;
+            border: 2px solid #2563eb;
+            border-radius: 8px;
+            color: #2563eb !important;
+        }
+
+        .hero {
+            min-height: 560px;
+            padding: 70px 8%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 50px;
+        }
+
+        .hero-text {
+            width: 55%;
+        }
+
+        .hero-text h1 {
+            font-size: 55px;
+            line-height: 1.15;
+            margin-bottom: 22px;
+        }
+
+        .hero-text h1 span {
+            color: #2563eb;
+        }
+
+        .hero-text p {
+            font-size: 19px;
+            line-height: 1.7;
+            color: #6b7280;
+            margin-bottom: 30px;
+            max-width: 620px;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 15px;
+        }
+
+        .primary-btn,
+        .secondary-btn {
+            display: inline-block;
+            padding: 14px 26px;
+            border-radius: 10px;
+            text-decoration: none;
+            font-size: 16px;
             font-weight: bold;
         }
 
-        .primary {
-            background: #7c3aed;
+        .primary-btn {
+            background: #2563eb;
             color: white;
         }
 
-        .secondary {
-            background: white;
-            color: #111827;
-            border: 1px solid #e5e7eb;
+        .primary-btn:hover {
+            background: #1d4ed8;
         }
 
-        .chat-card {
+        .secondary-btn {
+            background: white;
+            color: #2563eb;
+            border: 2px solid #2563eb;
+        }
+
+        .hero-card {
+            width: 380px;
             background: white;
             padding: 30px;
-            border-radius: 28px;
-            box-shadow: 0 25px 60px rgba(0,0,0,0.1);
-        }
-
-        .message {
-            padding: 15px;
-            border-radius: 16px;
-            margin-bottom: 15px;
-            background: #f1f5f9;
-        }
-
-        .ai {
-            background: #ede9fe;
-            color: #4c1d95;
-        }
-
-        .section {
-            padding: 40px 70px;
-        }
-
-        .section h2 {
-            font-size: 34px;
-            margin-bottom: 25px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 22px;
-        }
-
-        .card {
-            background: white;
-            padding: 28px;
             border-radius: 22px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            box-shadow: 0 20px 50px rgba(37, 99, 235, 0.15);
         }
 
-        .card h3 {
-            color: #7c3aed;
+        .ai-message,
+        .user-message {
+            padding: 14px 18px;
+            border-radius: 14px;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+
+        .ai-message {
+            background: #eff6ff;
+            color: #1e3a8a;
+        }
+
+        .user-message {
+            background: #2563eb;
+            color: white;
+            margin-left: 45px;
+        }
+
+        .status {
+            margin-top: 22px;
+            padding-top: 20px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
             margin-bottom: 12px;
         }
 
-        .card p {
-            color: #475569;
-            line-height: 1.6;
-            margin-bottom: 18px;
+        .features {
+            padding: 70px 8%;
+            background: white;
         }
 
-        .card a {
-            text-decoration: none;
-            color: white;
-            background: #111827;
-            padding: 10px 16px;
-            border-radius: 10px;
-            display: inline-block;
-            font-size: 14px;
+        .section-title {
+            text-align: center;
+            margin-bottom: 45px;
         }
 
-        .stats {
+        .section-title h2 {
+            font-size: 36px;
+            margin-bottom: 12px;
+        }
+
+        .section-title p {
+            color: #6b7280;
+            font-size: 18px;
+        }
+
+        .feature-grid {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 22px;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 25px;
         }
 
-        .stat {
-            background: #111827;
-            color: white;
-            padding: 25px;
-            border-radius: 22px;
+        .feature-card {
+            padding: 30px;
+            border-radius: 16px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
         }
 
-        .stat h3 {
-            font-size: 32px;
-            color: #a78bfa;
+        .feature-card h3 {
+            margin-bottom: 12px;
+            font-size: 21px;
+        }
+
+        .feature-card p {
+            color: #6b7280;
+            line-height: 1.6;
         }
 
         .footer {
             text-align: center;
-            padding: 30px;
-            color: #64748b;
+            padding: 25px;
+            background: #111827;
+            color: white;
         }
 
         @media (max-width: 900px) {
             .hero {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .hero-text {
+                width: 100%;
+            }
+
+            .hero-text h1 {
+                font-size: 42px;
+            }
+
+            .hero-buttons {
+                justify-content: center;
+            }
+
+            .feature-grid {
                 grid-template-columns: 1fr;
-                padding: 40px 25px;
             }
 
-            .navbar {
-                padding: 18px 25px;
+            .nav-links a:not(.login-btn) {
+                display: none;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .hero-card {
+                width: 100%;
             }
 
-            .grid, .stats {
-                grid-template-columns: 1fr;
+            .hero-text h1 {
+                font-size: 34px;
             }
 
-            .section {
-                padding: 30px 25px;
-            }
-
-            .hero h1 {
-                font-size: 40px;
+            .hero-buttons {
+                flex-direction: column;
             }
         }
     </style>
 </head>
+
 <body>
 
-    <div class="navbar">
+    <nav class="navbar">
         <div class="logo">SpeakAI</div>
-        <div class="nav">
-            <a href="/admin/">Admin</a>
-            <a href="/users/api/profiles/">Profiles</a>
-            <a href="/chat/api/sessions/">Sessions</a>
-            <a href="/chat/api/messages/">Messages</a>
+
+        <div class="nav-links">
+            <a href="#features">Imkoniyatlar</a>
+            <a href="/users/api/register/">Ro‘yxatdan o‘tish</a>
+            <a href="/users/api/login/" class="login-btn">Kirish</a>
         </div>
-    </div>
+    </nav>
 
     <section class="hero">
-        <div>
-            <h1>AI Speaking Partner Backend</h1>
+        <div class="hero-text">
+            <h1>
+                Ingliz tilida
+                <span>ishonch bilan gapiring</span>
+            </h1>
+
             <p>
-                SpeakAI helps users build English speaking confidence through
-                daily conversations, feedback, analytics and progress tracking.
+                SpeakAI sizga sun’iy intellekt bilan muntazam inglizcha
+                suhbat qilish, xatolaringizni ko‘rish va rivojlanishingizni
+                kuzatish imkonini beradi.
             </p>
-            <div class="buttons">
-                <a href="/chat/api/sessions/" class="primary">Start Session API</a>
-                <a href="/admin/" class="secondary">Open Admin Panel</a>
+
+            <div class="hero-buttons">
+                <a href="/users/api/register/" class="primary-btn">
+                    Boshlash
+                </a>
+
+                <a href="#features" class="secondary-btn">
+                    Batafsil
+                </a>
             </div>
         </div>
 
-        <div class="chat-card">
-            <div class="message">
-                <b>User:</b> I want speak English better.
-            </div>
-            <div class="message ai">
-                <b>AI:</b> Great start! You can say: “I want to speak English better.”
-            </div>
-            <div class="message">
-                <b>Feedback:</b> Practice simple daily sentences every day.
-            </div>
-        </div>
-    </section>
-
-    <section class="section">
-        <h2>Backend Modules</h2>
-
-        <div class="grid">
-            <div class="card">
-                <h3>Profile API</h3>
-                <p>User learning profile, stage, daily goal, streak, XP and language settings.</p>
-                <a href="/users/api/profiles/">Open API</a>
+        <div class="hero-card">
+            <div class="ai-message">
+                <strong>SpeakAI:</strong><br>
+                Hello! Tell me about your day.
             </div>
 
-            <div class="card">
-                <h3>Speaking Sessions</h3>
-                <p>Stores each speaking practice session connected to the user.</p>
-                <a href="/chat/api/sessions/">Open API</a>
+            <div class="user-message">
+                My day was good. I studied programming.
             </div>
 
-            <div class="card">
-                <h3>Messages</h3>
-                <p>Stores user and AI messages, message type and correction status.</p>
-                <a href="/chat/api/messages/">Open API</a>
+            <div class="ai-message">
+                <strong>SpeakAI:</strong><br>
+                Great! A more natural sentence is:
+                “I had a good day. I studied programming.”
             </div>
 
-            <div class="card">
-                <h3>Feedback</h3>
-                <p>AI feedback: grammar, fluency, vocabulary, pronunciation and suggestions.</p>
-                <a href="/admin/chat/sessionfeedback/">Open Admin</a>
-            </div>
+            <div class="status">
+                <div class="status-row">
+                    <span>Daraja</span>
+                    <strong>Beginner</strong>
+                </div>
 
-            <div class="card">
-                <h3>Analytics</h3>
-                <p>Daily, weekly and monthly user speaking progress statistics.</p>
-                <a href="/admin/analytics/">Open Admin</a>
-            </div>
+                <div class="status-row">
+                    <span>Kunlik maqsad</span>
+                    <strong>10 daqiqa</strong>
+                </div>
 
-            <div class="card">
-                <h3>Speaking Stages</h3>
-                <p>Four speaking stages from simple greetings to advanced public speaking.</p>
-                <a href="/admin/levels/speakingstage/">Open Admin</a>
+                <div class="status-row">
+                    <span>Streak</span>
+                    <strong>1 kun</strong>
+                </div>
             </div>
         </div>
     </section>
 
-    <section class="section">
-        <h2>Current MVP Progress</h2>
+    <section class="features" id="features">
+        <div class="section-title">
+            <h2>SpeakAI imkoniyatlari</h2>
+            <p>Ingliz tilida gapirish ko‘nikmangizni bosqichma-bosqich rivojlantiring.</p>
+        </div>
 
-        <div class="stats">
-            <div class="stat">
-                <h3>7+</h3>
-                <p>Database Models</p>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <h3>AI bilan suhbat</h3>
+                <p>
+                    Kundalik hayot, sayohat, ish va boshqa mavzularda
+                    sun’iy intellekt bilan inglizcha suhbat qiling.
+                </p>
             </div>
 
-            <div class="stat">
-                <h3>3</h3>
-                <p>Working APIs</p>
+            <div class="feature-card">
+                <h3>Xatolar tahlili</h3>
+                <p>
+                    Grammar, vocabulary va fluency bo‘yicha xatolaringizni
+                    va tavsiyalarni ko‘ring.
+                </p>
             </div>
 
-            <div class="stat">
-                <h3>4</h3>
-                <p>Speaking Stages</p>
-            </div>
-
-            <div class="stat">
-                <h3>AI</h3>
-                <p>Ready Architecture</p>
+            <div class="feature-card">
+                <h3>Shaxsiy statistika</h3>
+                <p>
+                    XP, streak, kunlik maqsad va umumiy rivojlanishingizni
+                    bitta sahifada kuzating.
+                </p>
             </div>
         </div>
     </section>
 
-    <div class="footer">
-        SpeakAI Backend MVP · Django · DRF · AI Speaking Platform
-    </div>
+    <footer class="footer">
+        © 2026 SpeakAI. English speaking platform.
+    </footer>
 
 </body>
 </html>

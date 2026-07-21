@@ -1,5 +1,6 @@
 from django.db import models
 
+
 # Create your models here.
 
 
@@ -12,4 +13,12 @@ class Profile(models.Model):
     native_language = models.CharField(max_length=100, default='Uzbek')
     target_language = models.CharField(max_length=100, default='English')
     created_at = models.DateTimeField(auto_now_add=True)
+    last_activity_date = models.DateField(
+    null=True,
+    blank=True
+)
+    
+
+    
+    
     

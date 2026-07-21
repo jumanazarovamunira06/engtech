@@ -3,38 +3,109 @@ from django.contrib.auth.models import User
 
 # Create your models here.
 class SpeakingSession(models.Model):
-    user=models.ForeignKey(User, on_delete=models.CASCADE)
-    title = models.CharField(max_length=255)
-    level = models.CharField(max_length=50,default='Beginner')
-    started_at = models.DateTimeField(auto_now_add=True)
 
-    
+    SESSION_TYPES = [
+        ("assessment", "Assessment"),
+        ("practice", "Practice"),
+    ]
+
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("completed", "Completed"),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE
+    )
+
+    title = models.CharField(max_length=255)
+
+    session_type = models.CharField(
+        max_length=20,
+        choices=SESSION_TYPES,
+        default="practice"
+    )
+
+    started_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    ended_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    duration = models.PositiveIntegerField(
+        default=0,
+        help_text="Session duration in seconds"
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="active"
+    )
+
     def __str__(self):
-        return self.title
+        return f"{self.user.username} - {self.title}"
     
 class Message(models.Model):
-    session = models.ForeignKey(SpeakingSession, on_delete=models.CASCADE)
-    sender = models.CharField(max_length=255)
-    content = models.TextField()
-    message_type = models.CharField(max_length=50, choices=[('text', 'Text'), ('audio', 'Audio')], default='text')
+    SENDER_CHOICES = (
+        ('user', 'User'),
+        ('ai', 'AI'),
+    )
+
+    MESSAGE_TYPE_CHOICES = (
+        ('text', 'Text'),
+        ('audio', 'Audio'),
+    )
+
+    session = models.ForeignKey(
+        SpeakingSession,
+        on_delete=models.CASCADE,
+        related_name='messages'
+    )
+    sender = models.CharField(
+        max_length=10,
+        choices=SENDER_CHOICES
+    )
+    content = models.TextField(
+        blank=True
+    )
+    audio = models.FileField(
+        upload_to='chat_audio/',
+        blank=True,
+        null=True
+    )
+    message_type = models.CharField(
+        max_length=10,
+        choices=MESSAGE_TYPE_CHOICES,
+        default='text'
+    )
     is_corrected = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
-    
-    
+
     def __str__(self):
-        return self.content[:50]
-    
+        return f'{self.sender}: {self.content[:30]}'
     
 class SessionFeedback(models.Model):
-    session = models.ForeignKey(SpeakingSession, on_delete=models.CASCADE)
+    session = models.ForeignKey(
+        SpeakingSession,
+        on_delete=models.CASCADE,
+        related_name="feedbacks"
+    )
+
     grammar_score = models.IntegerField()
     fluency_score = models.IntegerField()
     vocabulary_score = models.IntegerField()
-    mistakes = models.TextField(max_length=255)
     pronunciation_score = models.IntegerField()
+
+    mistakes = models.TextField(max_length=255)
     suggestions = models.TextField()
     feedback = models.TextField()
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     def __str__(self):
-        return self.feedback[:50]
+        return f"Feedback - Session {self.session.id}"

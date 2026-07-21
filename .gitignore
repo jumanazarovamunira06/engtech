@@ -216,3 +216,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.env
+# Local AI model
+speakai_model/
+*.safetensors
+*.bin
+*.onnx
+*.pt
+*.pth
+
+# User uploads
+media/
+
+# Secrets
+.env
+.env.*
