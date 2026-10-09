@@ -36,7 +36,9 @@ ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
     ".trycloudflare.com",
+    
 ]
+ALLOWED_HOSTS = ['engtech.onrender.com', 'localhost', '127.0.0.1']
 
 
 # Application definition
