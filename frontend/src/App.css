@@ -182,3 +182,9 @@
     border-right-color: var(--border);
   }
 }
+#netlify-identity-widget,
+[data-netlify-deploy-id],
+.netlify-feedback-drawer,
+iframe[title*="Netlify"] {
+  display: none !important;
+}
