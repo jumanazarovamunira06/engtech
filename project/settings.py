@@ -210,4 +210,7 @@ CSRF_TRUSTED_ORIGINS = [
     "https://engtech.onrender.com",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "https://*.trycloudflare.com",
+    "https://engtech.onrender.com",
+    "https://speakai-engtech.netlify.app",  # Masalan: https://speakai-engtech.netlify.app
 ]
