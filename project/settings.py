@@ -202,3 +202,12 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 CSRF_TRUSTED_ORIGINS = [
     "https://*.trycloudflare.com",
 ]
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = True
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.trycloudflare.com",
+    "https://engtech.onrender.com",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
