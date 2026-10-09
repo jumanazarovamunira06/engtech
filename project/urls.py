@@ -17,6 +17,7 @@ Including another URLconf
 
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.generic import RedirectView
 
 from django.contrib import admin
 from django.urls import path , include
@@ -36,6 +37,8 @@ urlpatterns = [
     path('common/', include('common.urls')),
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('', RedirectView.as_view(url='/api/docs/', permanent=False)),  # <- bosh sahifani api/docs/ ga yo'naltiradi
+    path('admin/', admin.site.urls),
 ]
 
 if settings.DEBUG:
