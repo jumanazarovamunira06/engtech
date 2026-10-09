@@ -22,7 +22,7 @@ function Profile() {
         const response = await api.get("/users/api/me/")
         setProfile(response.data)
       } catch (error) {
-        console.log(error.response?.data || error.messsage)
+        console.log(error.response?.data || error.message)
         setError("Profil ma’lumotlarini yuklab bo‘lmadi.")
       }
     }

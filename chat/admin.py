@@ -1,7 +1,14 @@
 from django.contrib import admin
-from .models import SpeakingSession, Message, SessionFeedback
 
+from .models import (
+    DailyPractice,
+    Message,
+    SessionFeedback,
+    SpeakingSession,
+)
+
+
+admin.site.register(DailyPractice)
 admin.site.register(SpeakingSession)
 admin.site.register(Message)
 admin.site.register(SessionFeedback)
-# Register your models here.

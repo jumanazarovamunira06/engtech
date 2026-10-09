@@ -1,103 +1,216 @@
-import { useEffect, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useState } from "react"
+import { Link } from "react-router-dom"
 import {
   BarChart3,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
   Flame,
-  LogOut,
+  Headphones,
+  LockKeyhole,
   MessageCircle,
   Mic,
+  PlayCircle,
   Star,
   Target,
   User,
 } from "lucide-react"
+import AppSidebar from "../components/AppSidebar"
 import api from "../services/api"
 
 function Dashboard() {
-  const navigate = useNavigate()
   const [data, setData] = useState(null)
+  const [curriculum, setCurriculum] = useState(null)
+  const [placementRequired, setPlacementRequired] =
+    useState(false)
+  const [stageExam, setStageExam] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
+    let active = true
+
     async function loadDashboard() {
-      try {
-        const response = await api.get("/analytics/dashboard/")
-        setData(response.data)
-      } catch {
-        setError("Dashboard ma’lumotlarini yuklab bo‘lmadi.")
+      setLoading(true)
+      setError("")
+
+      const [dashboardResult, curriculumResult, examResult] =
+        await Promise.allSettled([
+          api.get("/analytics/dashboard/"),
+          api.get("/levels/api/curriculum/"),
+          api.get("/levels/api/stage-exam/status/"),
+        ])
+
+      if (!active) return
+
+      if (dashboardResult.status === "fulfilled") {
+        setData(dashboardResult.value.data)
+      } else {
+        setError(
+          "Dashboard ma’lumotlarini yuklab bo‘lmadi."
+        )
       }
+
+      if (curriculumResult.status === "fulfilled") {
+        setCurriculum(curriculumResult.value.data)
+        setPlacementRequired(false)
+      } else {
+        const status =
+          curriculumResult.reason.response?.status
+
+        if (status === 409) {
+          setPlacementRequired(true)
+        } else {
+          setError((current) =>
+            current ||
+            "O‘quv dasturini yuklab bo‘lmadi."
+          )
+        }
+      }
+
+      if (examResult.status === "fulfilled") {
+        setStageExam(examResult.value.data)
+      }
+
+      setLoading(false)
     }
 
     loadDashboard()
-  }, [])
 
-  function logout() {
-    localStorage.removeItem("access_token")
-    localStorage.removeItem("refresh_token")
-    navigate("/auth/login")
-  }
+    return () => {
+      active = false
+    }
+  }, [])
 
   const profile = data?.profile || {}
   const daily = data?.daily || {}
   const weekly = data?.weekly || {}
+  const lessons = curriculum?.stage?.lessons || []
+  const progress = curriculum?.progress || []
+
+  const progressByLesson = useMemo(
+    () =>
+      new Map(
+        progress.map((item) => [
+          Number(item.lesson),
+          item,
+        ])
+      ),
+    [progress]
+  )
+
+  const masteredCount = progress.filter(
+    (item) => item.status === "mastered"
+  ).length
+
+  const nextLesson = lessons.find((lesson) => {
+    const lessonProgress = progressByLesson.get(
+      Number(lesson.id)
+    )
+
+    return (
+      lessonProgress?.status === "available" ||
+      lessonProgress?.status === "in_progress"
+    )
+  })
+
+  const stageName =
+    curriculum?.stage?.name ||
+    profile.current_stage ||
+    "Beginner"
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb]">
-      <header className="border-b border-[#e5e8ee] bg-white">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 md:px-8">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#3457d5] text-white">
-              <Mic size={20} />
-            </span>
+    <div className="min-h-screen bg-[#f6f8fc] pb-24 text-[#172033] lg:pb-0">
+      <AppSidebar active="dashboard" />
 
-            <span className="text-xl font-bold text-[#182033]">
-              SpeakAI
-            </span>
-          </Link>
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-30 border-b border-[#e8ecf3] bg-white/95 backdrop-blur">
+          <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1769ff] text-white lg:hidden">
+                <Mic size={19} />
+              </span>
+              <div>
+                <h1 className="text-xl font-bold">
+                  Bosh sahifa
+                </h1>
+                <p className="hidden text-sm text-[#7b8498] sm:block">
+                  Bugungi o‘quv rejangiz va natijalaringiz
+                </p>
+              </div>
+            </div>
 
-          <div className="flex items-center gap-2">
             <Link
               to="/profile"
-              className="flex items-center gap-2 rounded-xl px-4 py-2.5 font-semibold text-[#364152] hover:bg-[#f2f4f7]"
+              className="flex items-center gap-3 rounded-xl border border-[#e7ebf2] bg-white px-3 py-2 shadow-sm"
             >
-              <User size={18} />
-              Profil
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1769ff] font-bold text-white">
+                {(profile.username || "M")
+                  .charAt(0)
+                  .toUpperCase()}
+              </span>
+              <span className="hidden text-sm font-bold sm:block">
+                {profile.username || "Munira"}
+              </span>
+              <ChevronRight size={16} className="text-[#9aa3b5]" />
             </Link>
-
-            <button
-              type="button"
-              onClick={logout}
-              className="flex items-center gap-2 rounded-xl px-4 py-2.5 font-semibold text-[#667085] hover:bg-[#f2f4f7]"
-            >
-              <LogOut size={18} />
-              Chiqish
-            </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto max-w-7xl px-5 py-10 md:px-8">
-        <section className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-          <div>
-            <p className="font-semibold text-[#3457d5]">
-              {profile.current_stage || "Beginner"} daraja
-            </p>
+        <main className="mx-auto max-w-7xl px-5 py-7 md:px-8 md:py-8">
+        <section className="overflow-hidden rounded-[24px] border border-[#e5eaf2] bg-white px-6 py-7 shadow-[0_8px_30px_rgba(31,54,91,0.06)] md:px-8 md:py-9">
+          <div className="grid gap-7 lg:grid-cols-[1.2fr_0.8fr] lg:items-end">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-[#edf4ff] px-3 py-1.5 text-sm font-bold text-[#1769ff]">
+                {stageName} daraja
+              </span>
+              <h2 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight text-[#111a2d] md:text-4xl">
+                Salom, {profile.username || "o‘quvchi"}!
+              </h2>
+              <p className="mt-3 max-w-xl leading-7 text-[#707b91]">
+                Bugun bitta ko‘nikmani amalda ishlatamiz.
+                SpeakAI siz bilgan narsani qayta o‘rgatmaydi.
+              </p>
+            </div>
 
-            <h1 className="mt-2 text-4xl font-bold text-[#182033]">
-              Salom, {profile.username || "Munira"}!
-            </h1>
+            <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+              {placementRequired ? (
+                <PrimaryAction
+                  to="/speaking?mode=placement"
+                  icon={Target}
+                  label="Darajani aniqlash"
+                />
+              ) : nextLesson ? (
+                <PrimaryAction
+                  to={`/speaking?lesson=${nextLesson.id}`}
+                  icon={PlayCircle}
+                  label={
+                    progressByLesson.get(
+                      Number(nextLesson.id)
+                    )?.status === "in_progress"
+                      ? "Darsni davom ettirish"
+                      : "Bugungi darsni boshlash"
+                  }
+                />
+              ) : stageExam?.exam_available ? (
+                <PrimaryAction
+                  to="/speaking?mode=stage-exam"
+                  icon={Star}
+                  label="Bosqich imtihoni"
+                />
+              ) : null}
 
-            <p className="mt-3 text-[#667085]">
-              Bugungi speaking mashg‘ulotingizni boshlashga tayyormisiz?
-            </p>
+              {!placementRequired && (
+                <Link
+                  to="/speaking"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#dfe5ef] bg-white px-5 py-3.5 font-bold text-[#3d4960] transition hover:border-[#1769ff] hover:text-[#1769ff]"
+                >
+                  <Headphones size={19} />
+                  Erkin suhbat
+                </Link>
+              )}
+            </div>
           </div>
-
-          <Link
-            to="/speaking"
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#3457d5] px-6 py-4 font-bold text-white hover:bg-[#2948bd]"
-          >
-            <Mic size={20} />
-            Mashg‘ulotni boshlash
-          </Link>
         </section>
 
         {error && (
@@ -106,28 +219,25 @@ function Dashboard() {
           </div>
         )}
 
-        <section className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             icon={Star}
             title="Umumiy XP"
             value={profile.xp || 0}
             color="bg-[#edf0ff] text-[#3457d5]"
           />
-
           <StatCard
             icon={Flame}
             title="Kunlik streak"
             value={`${profile.streak || 0} kun`}
             color="bg-orange-50 text-orange-600"
           />
-
           <StatCard
             icon={MessageCircle}
             title="Bugungi sessiyalar"
             value={daily.total_sessions || 0}
             color="bg-emerald-50 text-emerald-600"
           />
-
           <StatCard
             icon={Target}
             title="Bugungi daqiqalar"
@@ -136,19 +246,117 @@ function Dashboard() {
           />
         </section>
 
+        {placementRequired && (
+          <section className="mt-8 rounded-3xl border border-[#d9e0ff] bg-white p-7">
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+              <div>
+                <p className="font-semibold text-[#3457d5]">
+                  Birinchi qadam
+                </p>
+                <h2 className="mt-1 text-2xl font-bold text-[#182033]">
+                  Darajangizni aniqlaymiz
+                </h2>
+                <p className="mt-2 max-w-2xl leading-7 text-[#667085]">
+                  10 ta speaking savoli orqali sizga mos
+                  boshlang‘ich bosqich tanlanadi.
+                </p>
+              </div>
+              <Link
+                to="/speaking?mode=placement"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#3457d5] px-6 py-3.5 font-bold text-white"
+              >
+                Testni boshlash
+                <ChevronRight size={19} />
+              </Link>
+            </div>
+          </section>
+        )}
+
+        {!placementRequired && lessons.length > 0 && (
+          <section
+            id="lessons"
+            className="mt-7 scroll-mt-24 rounded-[24px] border border-[#e5eaf2] bg-white p-6 shadow-[0_8px_30px_rgba(31,54,91,0.05)] md:p-7"
+          >
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <p className="text-sm font-semibold text-[#3457d5]">
+                  {curriculum.stage.name}
+                </p>
+                <h2 className="mt-1 text-2xl font-bold text-[#182033]">
+                  Darslar yo‘li
+                </h2>
+                <p className="mt-2 text-[#667085]">
+                  Avvalgi dars o‘zlashtirilgach, keyingisi
+                  ochiladi.
+                </p>
+              </div>
+
+              <div className="min-w-48">
+                <div className="flex justify-between text-sm font-semibold text-[#667085]">
+                  <span>Jarayon</span>
+                  <span>
+                    {masteredCount}/{lessons.length}
+                  </span>
+                </div>
+                <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#edf0f5]">
+                  <div
+                    className="h-full rounded-full bg-[#3457d5]"
+                    style={{
+                      width: `${
+                        lessons.length
+                          ? (masteredCount /
+                              lessons.length) *
+                            100
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_auto] lg:items-stretch">
+              {nextLesson ? (
+                <LessonCard
+                  lesson={nextLesson}
+                  progress={progressByLesson.get(
+                    Number(nextLesson.id)
+                  )}
+                />
+              ) : (
+                <div className="rounded-[22px] border border-emerald-200 bg-emerald-50 p-6">
+                  <p className="font-bold text-emerald-800">
+                    Barcha darslar yakunlandi
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-emerald-700">
+                    Endi bosqich imtihonini boshlashingiz
+                    mumkin.
+                  </p>
+                </div>
+              )}
+
+              <Link
+                to="/lessons"
+                className="flex min-w-52 items-center justify-center gap-2 rounded-[22px] border border-[#dce7fb] bg-[#f3f7ff] px-6 py-5 font-bold text-[#1769ff] transition hover:border-[#1769ff]"
+              >
+                Barcha darslarni ko‘rish
+                <ChevronRight size={18} />
+              </Link>
+            </div>
+          </section>
+        )}
+
         <section className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
-          <div className="rounded-3xl border border-[#e4e7ec] bg-white p-7">
+          <div className="rounded-[24px] border border-[#e5eaf2] bg-white p-7 shadow-[0_8px_30px_rgba(31,54,91,0.05)]">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-[#667085]">
                   Haftalik faoliyat
                 </p>
-
                 <h2 className="mt-1 text-2xl font-bold text-[#182033]">
                   Speaking natijalari
                 </h2>
               </div>
-
               <BarChart3 className="text-[#3457d5]" />
             </div>
 
@@ -157,12 +365,10 @@ function Dashboard() {
                 label="Sessiyalar"
                 value={weekly.total_sessions || 0}
               />
-
               <MiniStat
                 label="Xabarlar"
                 value={weekly.total_messages || 0}
               />
-
               <MiniStat
                 label="Mashq vaqti"
                 value={`${weekly.minutes_practiced || 0} min`}
@@ -177,21 +383,19 @@ function Dashboard() {
             </Link>
           </div>
 
-          <div className="rounded-3xl bg-[#182033] p-7 text-white">
-            <Target size={29} className="text-[#8ea4ff]" />
-
-            <h2 className="mt-5 text-2xl font-bold">
+          <div className="relative overflow-hidden rounded-[24px] border border-[#dfe8fa] bg-[#f3f7ff] p-7">
+            <Target size={29} className="text-[#1769ff]" />
+            <h2 className="mt-5 text-2xl font-bold text-[#172033]">
               Kunlik maqsad
             </h2>
-
-            <p className="mt-3 leading-7 text-[#b7bfcc]">
-              Har kuni kamida {profile.daily_goal_minutes || 10} daqiqa
+            <p className="mt-3 leading-7 text-[#707b91]">
+              Har kuni kamida{" "}
+              {profile.daily_goal_minutes || 10} daqiqa
               ingliz tilida gapiring.
             </p>
-
-            <div className="mt-7 h-3 overflow-hidden rounded-full bg-white/10">
+            <div className="mt-7 h-3 overflow-hidden rounded-full bg-[#dce7fb]">
               <div
-                className="h-full rounded-full bg-[#6e8cff]"
+                className="h-full rounded-full bg-[#1769ff]"
                 style={{
                   width: `${Math.min(
                     ((daily.minutes_practiced || 0) /
@@ -204,24 +408,110 @@ function Dashboard() {
             </div>
           </div>
         </section>
+
+        {loading && !data && (
+          <p className="mt-8 text-center text-[#667085]">
+            Ma’lumotlar yuklanmoqda...
+          </p>
+        )}
       </main>
+      </div>
     </div>
+  )
+}
+
+function LessonCard({ lesson, progress }) {
+  const status = progress?.status || "locked"
+  const locked = status === "locked"
+  const mastered = status === "mastered"
+  const inProgress = status === "in_progress"
+
+  const card = (
+    <article
+      className={`group h-full rounded-[24px] border p-5 transition duration-300 ${
+        locked
+          ? "border-[#eceef2] bg-[#f8f9fb] text-[#98a2b3]"
+          : mastered
+            ? "border-emerald-200 bg-emerald-50/50 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-lg"
+            : "border-slate-200 bg-white hover:-translate-y-1 hover:border-indigo-300 hover:shadow-xl hover:shadow-indigo-100/70"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <span
+          className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+            locked
+              ? "bg-[#eceef2]"
+              : mastered
+                ? "bg-emerald-100 text-emerald-700"
+                : "bg-[#edf0ff] text-[#3457d5]"
+          }`}
+        >
+          {locked ? (
+            <LockKeyhole size={19} />
+          ) : mastered ? (
+            <CheckCircle2 size={20} />
+          ) : (
+            <BookOpen size={20} />
+          )}
+        </span>
+
+        <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#667085]">
+          {lesson.number}-dars
+        </span>
+      </div>
+
+      <h3 className="mt-4 text-lg font-bold text-[#182033]">
+        {lesson.title}
+      </h3>
+      <p className="mt-2 line-clamp-2 text-sm leading-6 text-[#667085]">
+        {lesson.description || lesson.objective}
+      </p>
+
+      <div className="mt-4 flex items-center justify-between">
+        <span
+          className={`text-sm font-bold ${
+            mastered
+              ? "text-emerald-700"
+              : inProgress
+                ? "text-[#3457d5]"
+                : locked
+                  ? "text-[#98a2b3]"
+                  : "text-[#3457d5]"
+          }`}
+        >
+          {mastered
+            ? `${progress.best_score || 0}% · Takrorlash`
+            : inProgress
+              ? "Davom ettirish"
+              : locked
+                ? "Yopiq"
+                : "Boshlash"}
+        </span>
+        {!locked && <ChevronRight size={18} />}
+      </div>
+    </article>
+  )
+
+  if (locked) return card
+
+  return (
+    <Link to={`/speaking?lesson=${lesson.id}`}>
+      {card}
+    </Link>
   )
 }
 
 function StatCard({ icon: Icon, title, value, color }) {
   return (
-    <article className="rounded-3xl border border-[#e4e7ec] bg-white p-6">
+    <article className="rounded-[22px] border border-[#e5eaf2] bg-white p-6 shadow-[0_6px_22px_rgba(31,54,91,0.05)] transition hover:-translate-y-0.5 hover:border-[#cbdcff]">
       <div
         className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}
       >
         <Icon size={21} />
       </div>
-
       <p className="mt-5 text-sm font-semibold text-[#667085]">
         {title}
       </p>
-
       <p className="mt-1 text-3xl font-bold text-[#182033]">
         {value}
       </p>
@@ -233,11 +523,22 @@ function MiniStat({ label, value }) {
   return (
     <div className="rounded-2xl bg-[#f7f8fa] p-5">
       <p className="text-sm text-[#667085]">{label}</p>
-
       <p className="mt-2 text-2xl font-bold text-[#182033]">
         {value}
       </p>
     </div>
+  )
+}
+
+function PrimaryAction({ to, icon: Icon, label }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1769ff] px-5 py-3.5 font-bold text-white shadow-md shadow-blue-200 transition hover:bg-[#0758e8]"
+    >
+      <Icon size={19} />
+      {label}
+    </Link>
   )
 }
 

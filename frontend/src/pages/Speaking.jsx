@@ -1,25 +1,51 @@
-import { useEffect, useRef, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  Link,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom"
 import {
   ArrowLeft,
   Bot,
+  CheckCircle2,
+  Circle,
+  Clock3,
   LoaderCircle,
   Mic,
+  Pause,
   PhoneOff,
-  Radio,
+  Play,
+  RotateCcw,
+  Target,
   User,
-  Volume2,
 } from "lucide-react"
 
+import AppSidebar from "../components/AppSidebar"
 import api from "../services/api"
 import {
   float32ToBase64PCM,
   playBase64PCM,
 } from "../utils/liveAudio"
 
+const LIVE_SAMPLE_RATE = 16000
+const PRONUNCIATION_SAMPLE_SECONDS = 90
+const MAX_RECORDED_AUDIO_BYTES =
+  LIVE_SAMPLE_RATE *
+  2 *
+  PRONUNCIATION_SAMPLE_SECONDS
 
 function Speaking() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const lessonId = searchParams.get("lesson")
+  const requestedMode = searchParams.get("mode")
+  const mode = lessonId
+    ? "lesson"
+    : requestedMode === "placement"
+      ? "placement"
+      : requestedMode === "stage-exam"
+        ? "stage-exam"
+        : "free"
 
   const socketRef = useRef(null)
   const mediaStreamRef = useRef(null)
@@ -28,46 +54,292 @@ function Speaking() {
   const processorRef = useRef(null)
   const nextStartTimeRef = useRef(0)
   const audioSourcesRef = useRef([])
+  const aiPlaybackCountRef = useRef(0)
   const sessionIdRef = useRef(null)
+  const assessmentAttemptIdRef = useRef(null)
+  const userTranscriptRef = useRef("")
+  const aiTranscriptRef = useRef("")
+  const messageIdRef = useRef(0)
+  const audioChunksRef = useRef([])
+  const recordedAudioBytesRef = useRef(0)
+  const capturedSampleCountRef = useRef(0)
+  const timerRef = useRef(null)
+  const questionsRef = useRef([])
+  const currentQuestionIndexRef = useRef(0)
+  const intentionalCloseRef = useRef(false)
+  const exitDialogOpenRef = useRef(false)
+  const isPausedRef = useRef(false)
 
+  const [messages, setMessages] = useState([])
   const [status, setStatus] = useState("idle")
   const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
   const [userTranscript, setUserTranscript] = useState("")
   const [aiTranscript, setAiTranscript] = useState("")
+  const [lesson, setLesson] = useState(null)
+  const [tasks, setTasks] = useState([])
+  const [questions, setQuestions] = useState([])
+  const [currentQuestionIndex, setCurrentQuestionIndex] =
+    useState(0)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [result, setResult] = useState(null)
+  const [feedback, setFeedback] = useState(null)
+  const [retryingFeedback, setRetryingFeedback] =
+    useState(false)
+  const [showExitDialog, setShowExitDialog] =
+    useState(false)
+  const [isPaused, setIsPaused] = useState(false)
+  const [isAiSpeaking, setIsAiSpeaking] =
+    useState(false)
 
   const isActive = status === "active"
   const isConnecting = status === "connecting"
+  const isFinishing = status === "finishing"
+  const isAssessment =
+    mode === "placement" || mode === "stage-exam"
 
+  const currentQuestion = questions[currentQuestionIndex]
+
+  const pageTitle = useMemo(() => {
+    if (mode === "placement") return "Darajani aniqlash"
+    if (mode === "stage-exam") return "Bosqich imtihoni"
+    if (lesson?.title) return lesson.title
+    if (mode === "lesson") return "Dars"
+    return "Erkin speaking"
+  }, [lesson, mode])
 
   useEffect(() => {
     return () => {
+      intentionalCloseRef.current = true
       closeLiveConnection()
     }
   }, [])
 
-
-  async function startConversation() {
-    if (isActive || isConnecting) return
-
-    setStatus("connecting")
+  function resetConversationState() {
     setError("")
+    setNotice("")
+    setResult(null)
+    setFeedback(null)
     setUserTranscript("")
     setAiTranscript("")
+    setMessages([])
+    setElapsedSeconds(0)
+    setIsPaused(false)
+    setIsAiSpeaking(false)
+    isPausedRef.current = false
+    userTranscriptRef.current = ""
+    aiTranscriptRef.current = ""
+    audioChunksRef.current = []
+    recordedAudioBytesRef.current = 0
+    capturedSampleCountRef.current = 0
+    questionsRef.current = []
+    currentQuestionIndexRef.current = 0
+    setQuestions([])
+    setCurrentQuestionIndex(0)
+  }
+
+  async function prepareSession() {
+    if (mode === "lesson") {
+      const response = await api.post(
+        `/levels/api/lessons/${lessonId}/start/`
+      )
+      const payload = response.data
+      const session = payload.session || payload
+      const sessionId =
+        typeof session === "object"
+          ? session.id
+          : session
+
+      if (!sessionId) {
+        throw new Error("Dars sessiyasi ID si qaytmadi.")
+      }
+
+      setLesson(payload.lesson || null)
+      setTasks(
+        payload.tasks ||
+          payload.lesson?.tasks ||
+          payload.task_progress ||
+          []
+      )
+
+      return {
+        sessionId,
+        coachInstruction:
+          payload.coach_instruction || "",
+        initialPrompt:
+          "Begin with a very short lesson reminder: explain " +
+          "one key phrase or rule in no more than two short " +
+          "sentences. Use simple Uzbek only when useful. " +
+          "Then give one open diagnostic challenge based on " +
+          "the lesson objective. If the student already " +
+          "demonstrates the full lesson objective, do not ask " +
+          "them to repeat it and do not add optional questions " +
+          "about work, hobbies or unrelated details. Give " +
+          "brief feedback, clearly say the lesson is complete, " +
+          "and tell them they may press Yakunlash. Otherwise, " +
+          "move to the first skill that is genuinely missing. " +
+          "Ask only one thing at a time.",
+      }
+    }
+
+    if (mode === "placement") {
+      const response = await api.post(
+        "/levels/api/placement/start/"
+      )
+      const payload = response.data
+      const assessment = payload.assessment
+      const sessionId =
+        typeof assessment?.session === "object"
+          ? assessment.session.id
+          : assessment?.session
+      const placementQuestions = payload.questions || []
+
+      if (!sessionId || placementQuestions.length === 0) {
+        throw new Error(
+          "Placement sessiyasi yoki savollari topilmadi."
+        )
+      }
+
+      assessmentAttemptIdRef.current = assessment.id
+      setQuestions(placementQuestions)
+      questionsRef.current = placementQuestions
+
+      return {
+        sessionId,
+        coachInstruction:
+          buildAssessmentInstruction(
+            "placement",
+            placementQuestions
+          ),
+        initialPrompt: buildQuestionPrompt(
+          placementQuestions[0],
+          1,
+          placementQuestions.length
+        ),
+      }
+    }
+
+    if (mode === "stage-exam") {
+      const response = await api.post(
+        "/levels/api/stage-exam/start/"
+      )
+      const payload = response.data
+      const attempt = payload.attempt
+      const sessionId =
+        typeof attempt?.session === "object"
+          ? attempt.session.id
+          : attempt?.session
+      const examQuestions = payload.questions || []
+
+      if (!sessionId || examQuestions.length === 0) {
+        throw new Error(
+          "Imtihon sessiyasi yoki savollari topilmadi."
+        )
+      }
+
+      assessmentAttemptIdRef.current = attempt.id
+      setQuestions(examQuestions)
+      questionsRef.current = examQuestions
+
+      return {
+        sessionId,
+        coachInstruction:
+          buildAssessmentInstruction(
+            "stage-exam",
+            examQuestions
+          ),
+        initialPrompt: buildQuestionPrompt(
+          examQuestions[0],
+          1,
+          examQuestions.length
+        ),
+      }
+    }
+
+    const response = await api.post(
+      "/chat/api/sessions/",
+      {
+        title: "Free speaking practice",
+        session_type: "practice",
+      }
+    )
+
+    return {
+      sessionId: response.data.id,
+      coachInstruction: buildFreePracticeInstruction(),
+      initialPrompt:
+        "Start a short speaking practice. Greet the student " +
+        "and ask one simple question suited to their level.",
+    }
+  }
+
+  async function startConversation() {
+    if (isActive || isConnecting || isFinishing) return
+
+    setStatus("connecting")
+    resetConversationState()
+    intentionalCloseRef.current = false
 
     try {
-      const [sessionResponse, tokenResponse] =
-        await Promise.all([
-          api.post("/chat/api/sessions/", {
-            title: "Live speaking practice",
-            level: "Beginner",
-          }),
-          api.post("/ai/live-token/"),
-        ])
+      const prepared = await prepareSession()
+      sessionIdRef.current = prepared.sessionId
 
-      sessionIdRef.current = sessionResponse.data.id
+      const tokenResponse = await api.post(
+        "/ai/live-token/",
+        {
+          session: prepared.sessionId,
+        }
+      )
 
       const token = tokenResponse.data.token
       const model = tokenResponse.data.model
+      const baseCoachInstruction =
+        prepared.coachInstruction ||
+        tokenResponse.data.coach_instruction ||
+        buildFreePracticeInstruction()
+      const coachInstruction =
+        mode === "lesson"
+          ? `${baseCoachInstruction}
+
+ADAPTIVE LESSON OVERRIDE:
+- HIGHEST PRIORITY STOPPING RULE: once the student has
+  independently demonstrated the full lesson objective, stop
+  teaching. Give brief feedback, say the lesson is complete,
+  and tell the student to press “Yakunlash”.
+- Do not ask for hobbies, work, extra personal details or
+  another repetition merely to prolong the conversation.
+- Never ask the student to repeat a task that was already
+  completed successfully in the same session.
+- If the student says “no” to an optional expansion, accept
+  it. Do not replace it with a different optional question.
+- Start every lesson attempt with a 15–30 second micro-lesson:
+  briefly remind the student of one key phrase, pattern or
+  rule, then give a short diagnostic opportunity.
+- Do not completely omit the explanation stage. Either teach
+  the key point briefly or explicitly confirm that the
+  student's independent answer already proves understanding.
+- A rich independent answer can demonstrate several lesson
+  tasks. Credit that evidence without forcing unnecessary
+  repetition.
+- On a repeated lesson attempt, do not repeat the entire
+  lesson from the beginning. Give a short useful recap and
+  continue from the first skill that is genuinely missing.
+- If the student says they do not understand or asks for an
+  explanation, pause the diagnostic and teach the point in
+  simple Uzbek with one or two English examples.
+- Correct only a real, important mistake. If there is no
+  meaningful error, treat correction as demonstrated and
+  move on.
+- Do not demand exact prepared sentences or parrot
+  repetition.
+- Use at most one necessary follow-up per learning goal.
+- Once the lesson objective is demonstrated, summarize
+  briefly and tell the student they may press “Yakunlash”.
+  Do not open a new hobby or unrelated topic.
+- Accented Latin ASR spellings such as “Özbekistan” are not
+  automatically pronunciation mistakes.
+`
+          : baseCoachInstruction
 
       const mediaStream =
         await navigator.mediaDevices.getUserMedia({
@@ -80,11 +352,9 @@ function Speaking() {
         })
 
       mediaStreamRef.current = mediaStream
-
       outputContextRef.current = new AudioContext({
         sampleRate: 24000,
       })
-
       await outputContextRef.current.resume()
 
       const socketUrl =
@@ -101,38 +371,16 @@ function Speaking() {
           JSON.stringify({
             setup: {
               model: `models/${model}`,
-
               generationConfig: {
                 responseModalities: ["AUDIO"],
               },
-
               systemInstruction: {
                 parts: [
                   {
-                    text: `
-You are SpeakAI, a real-time English speaking partner
-for an Uzbek learner.
-
-Your goal is spoken English practice, not general chatting.
-
-Rules:
-- Speak naturally and keep answers short.
-- Adapt your English to the student's level.
-- Ask only one question at a time.
-- Let the student speak more than you.
-- Correct important English mistakes gently.
-- If the student speaks Uzbek, understand them.
-- Briefly explain in Uzbek when necessary.
-- Then show the natural English sentence and ask
-  the student to repeat it in English.
-- Never say that you cannot speak Uzbek.
-- Encourage the student without excessive praise.
-- Stay focused on English speaking practice.
-                    `,
+                    text: coachInstruction,
                   },
                 ],
               },
-
               inputAudioTranscription: {},
               outputAudioTranscription: {},
             },
@@ -140,33 +388,29 @@ Rules:
         )
       }
 
-      socket.onmessage = async(event) => {
-        const rawData = 
-        event.data instanceof Blob 
-        ? await event.data.text()
-        : event.data
-      const response = JSON.parse(rawData)
+      socket.onmessage = async (event) => {
+        const rawData =
+          event.data instanceof Blob
+            ? await event.data.text()
+            : event.data
+        const response = JSON.parse(rawData)
 
         if (response.setupComplete) {
           startMicrophoneStreaming(mediaStream, socket)
           setStatus("active")
+          startElapsedTimer()
 
           socket.send(
             JSON.stringify({
               realtimeInput: {
-                text:
-                  "Start the speaking practice. " +
-                  "Greet the student briefly and ask " +
-                  "one easy English question.",
+                text: prepared.initialPrompt,
               },
             })
           )
-
           return
         }
 
         const serverContent = response.serverContent
-
         if (!serverContent) return
 
         if (serverContent.interrupted) {
@@ -174,17 +418,24 @@ Rules:
         }
 
         if (serverContent.inputTranscription?.text) {
-          setUserTranscript((current) =>
-            `${current} ${serverContent.inputTranscription.text}`
-              .trim()
-          )
+          const transcriptPart =
+            serverContent.inputTranscription.text
+
+          if (!containsUnsupportedScript(transcriptPart)) {
+            userTranscriptRef.current = (
+              `${userTranscriptRef.current} ` +
+              transcriptPart
+            ).trim()
+            setUserTranscript(userTranscriptRef.current)
+          }
         }
 
         if (serverContent.outputTranscription?.text) {
-          setAiTranscript((current) =>
-            `${current} ${serverContent.outputTranscription.text}`
-              .trim()
-          )
+          aiTranscriptRef.current = (
+            `${aiTranscriptRef.current} ` +
+            serverContent.outputTranscription.text
+          ).trim()
+          setAiTranscript(aiTranscriptRef.current)
         }
 
         const parts =
@@ -195,7 +446,8 @@ Rules:
 
           if (
             audioData &&
-            outputContextRef.current
+            outputContextRef.current &&
+            !isPausedRef.current
           ) {
             const source = playBase64PCM(
               audioData,
@@ -203,15 +455,30 @@ Rules:
               nextStartTimeRef
             )
 
+            aiPlaybackCountRef.current += 1
+            setIsAiSpeaking(true)
+            source.addEventListener(
+              "ended",
+              () => {
+                aiPlaybackCountRef.current = Math.max(
+                  0,
+                  aiPlaybackCountRef.current - 1
+                )
+
+                if (
+                  aiPlaybackCountRef.current === 0
+                ) {
+                  setIsAiSpeaking(false)
+                }
+              },
+              { once: true }
+            )
             audioSourcesRef.current.push(source)
           }
         }
 
         if (serverContent.turnComplete) {
-          setTimeout(() => {
-            setUserTranscript("")
-            setAiTranscript("")
-          }, 3500)
+          await handleCompletedTurn(socket)
         }
       }
 
@@ -223,74 +490,226 @@ Rules:
         closeLiveConnection()
       }
 
-      socket.onclose = ( event) => {
+      socket.onclose = (event) => {
+        if (intentionalCloseRef.current) return
+
         console.error(
           "Gemini WebSocket yopildi",
-          "code:",event.code,
-          "reason:",event.reason
-        
-        
+          event.code,
+          event.reason
         )
-        
         setError(
-          `Gemini ulanishi yopildi. Kod: ${event.code}. ${event.reason}`
-
+          "AI ulanishi uzildi. Darsni qayta davom " +
+          "ettirishingiz mumkin."
         )
-
         setStatus("idle")
+        stopElapsedTimer()
       }
     } catch (err) {
       console.error(err)
-
-      setError(
-        err.response?.data?.detail ||
-          err.response?.data?.error ||
-          "Ovozli suhbatni boshlashda xatolik yuz berdi."
-      )
-
+      setError(getErrorMessage(err))
       setStatus("idle")
+      intentionalCloseRef.current = true
       closeLiveConnection()
     }
   }
 
+  async function handleCompletedTurn(socket) {
+    const completedUserTranscript =
+      userTranscriptRef.current
+    const completedAiTranscript =
+      aiTranscriptRef.current
+
+    const completedMessages = []
+
+    if (completedUserTranscript) {
+      messageIdRef.current += 1
+      completedMessages.push({
+        id: `user-${messageIdRef.current}`,
+        sender: "user",
+        text: completedUserTranscript,
+      })
+    }
+
+    if (completedAiTranscript) {
+      messageIdRef.current += 1
+      completedMessages.push({
+        id: `ai-${messageIdRef.current}`,
+        sender: "ai",
+        text: completedAiTranscript,
+      })
+    }
+
+    if (completedMessages.length > 0) {
+      setMessages((previous) => [
+        ...previous,
+        ...completedMessages,
+      ])
+    }
+
+    userTranscriptRef.current = ""
+    aiTranscriptRef.current = ""
+    setUserTranscript("")
+    setAiTranscript("")
+
+    if (
+      sessionIdRef.current &&
+      (completedUserTranscript || completedAiTranscript)
+    ) {
+      try {
+        await api.post("/chat/api/live-transcript/", {
+          session: sessionIdRef.current,
+          user_transcript: completedUserTranscript,
+          ai_transcript: completedAiTranscript,
+        })
+      } catch (saveError) {
+        console.error(
+          "Suhbat matnini saqlab bo‘lmadi:",
+          saveError.response?.data || saveError.message
+        )
+      }
+    }
+
+    if (
+      isAssessment &&
+      completedUserTranscript &&
+      questionsRef.current.length > 0
+    ) {
+      await saveAssessmentAnswer(
+        completedUserTranscript,
+        socket
+      )
+    }
+  }
+
+  async function saveAssessmentAnswer(transcript, socket) {
+    const questionIndex =
+      currentQuestionIndexRef.current
+    const question =
+      questionsRef.current[questionIndex]
+
+    if (!question || isHelpRequest(transcript)) {
+      return
+    }
+
+    try {
+      if (mode === "placement") {
+        await api.post(
+          "/levels/api/placement/answer/",
+          {
+            question: question.id,
+            transcript,
+          }
+        )
+      } else {
+        await api.post(
+          "/levels/api/stage-exam/answer/",
+          {
+            attempt:
+              assessmentAttemptIdRef.current,
+            question: question.id,
+            transcript,
+          }
+        )
+      }
+
+      const nextIndex = questionIndex + 1
+      currentQuestionIndexRef.current = nextIndex
+      setCurrentQuestionIndex(nextIndex)
+
+      if (
+        nextIndex < questionsRef.current.length &&
+        socket.readyState === WebSocket.OPEN
+      ) {
+        const nextQuestion =
+          questionsRef.current[nextIndex]
+
+        socket.send(
+          JSON.stringify({
+            realtimeInput: {
+              text: buildQuestionPrompt(
+                nextQuestion,
+                nextIndex + 1,
+                questionsRef.current.length
+              ),
+            },
+          })
+        )
+      } else {
+        setNotice(
+          "Barcha savollarga javob berdingiz. " +
+          "Endi “Yakunlash” tugmasini bosing."
+        )
+
+        if (socket.readyState === WebSocket.OPEN) {
+          socket.send(
+            JSON.stringify({
+              realtimeInput: {
+                text:
+                  "All questions are answered. Briefly tell " +
+                  "the student in Uzbek to press the finish " +
+                  "button. Do not ask another question.",
+              },
+            })
+          )
+        }
+      }
+    } catch (saveError) {
+      console.error(saveError)
+      setError(
+        saveError.response?.data?.detail ||
+          "Javobni saqlab bo‘lmadi. Qayta ayting."
+      )
+    }
+  }
 
   function startMicrophoneStreaming(stream, socket) {
     const inputContext = new AudioContext({
-      sampleRate: 16000,
+      sampleRate: LIVE_SAMPLE_RATE,
     })
-
     inputContextRef.current = inputContext
 
     const source =
       inputContext.createMediaStreamSource(stream)
-
     const processor =
-      inputContext.createScriptProcessor(
-        4096,
-        1,
-        1
-      )
-
+      inputContext.createScriptProcessor(2048, 1, 1)
     const silentGain = inputContext.createGain()
     silentGain.gain.value = 0
 
     processor.onaudioprocess = (event) => {
-      if (socket.readyState !== WebSocket.OPEN) {
+      if (
+        socket.readyState !== WebSocket.OPEN ||
+        exitDialogOpenRef.current ||
+        isPausedRef.current
+      ) {
         return
       }
 
-      const audioData =
+      const input =
         event.inputBuffer.getChannelData(0)
+      const normalized =
+        resampleAudio(
+          input,
+          inputContext.sampleRate,
+          LIVE_SAMPLE_RATE
+        )
+      const pcm = float32ToInt16(normalized)
 
-      const base64Audio =
-        float32ToBase64PCM(audioData)
+      // AI gapirayotgan vaqtda mikrofon signalini Gemini'ga
+      // qayta yubormaymiz. Bu karnaydagi AI ovozining user
+      // transkripti sifatida yozilib qolishini oldini oladi.
+      if (aiPlaybackCountRef.current > 0) return
+
+      capturedSampleCountRef.current += pcm.length
+      storeAudioChunk(pcm)
 
       socket.send(
         JSON.stringify({
           realtimeInput: {
             audio: {
-              data: base64Audio,
-              mimeType: "audio/pcm;rate=16000",
+              data: float32ToBase64PCM(normalized),
+              mimeType:
+                `audio/pcm;rate=${LIVE_SAMPLE_RATE}`,
             },
           },
         })
@@ -300,31 +719,70 @@ Rules:
     source.connect(processor)
     processor.connect(silentGain)
     silentGain.connect(inputContext.destination)
-
     processorRef.current = processor
     inputContext.resume()
   }
 
+  function storeAudioChunk(pcm) {
+    const remainingBytes =
+      MAX_RECORDED_AUDIO_BYTES -
+      recordedAudioBytesRef.current
+
+    if (remainingBytes <= 0) return
+
+    const allowedSamples = Math.floor(
+      remainingBytes / 2
+    )
+    const chunk =
+      pcm.length <= allowedSamples
+        ? pcm
+        : pcm.slice(0, allowedSamples)
+
+    audioChunksRef.current.push(chunk)
+    recordedAudioBytesRef.current +=
+      chunk.byteLength
+  }
+
+  function startElapsedTimer() {
+    stopElapsedTimer()
+    timerRef.current = window.setInterval(() => {
+      setElapsedSeconds(
+        Math.floor(
+          capturedSampleCountRef.current /
+            LIVE_SAMPLE_RATE
+        )
+      )
+    }, 1000)
+  }
+
+  function stopElapsedTimer() {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+  }
 
   function stopPlayingAudio() {
     for (const source of audioSourcesRef.current) {
       try {
         source.stop()
       } catch {
-        // Audio allaqachon tugagan bo‘lishi mumkin.
+        // Audio allaqachon tugagan.
       }
     }
-
     audioSourcesRef.current = []
+    aiPlaybackCountRef.current = 0
+    setIsAiSpeaking(false)
     nextStartTimeRef.current = 0
   }
 
-
   function closeLiveConnection() {
+    stopElapsedTimer()
     stopPlayingAudio()
 
     if (processorRef.current) {
       processorRef.current.disconnect()
+      processorRef.current.onaudioprocess = null
       processorRef.current = null
     }
 
@@ -332,7 +790,6 @@ Rules:
       for (const track of mediaStreamRef.current.getTracks()) {
         track.stop()
       }
-
       mediaStreamRef.current = null
     }
 
@@ -353,166 +810,1048 @@ Rules:
     }
   }
 
+  async function uploadSessionAudio() {
+    if (
+      !sessionIdRef.current ||
+      audioChunksRef.current.length === 0
+    ) {
+      return false
+    }
 
-  async function finishConversation() {
+    const audioBlob = buildWavBlob(
+      audioChunksRef.current,
+      LIVE_SAMPLE_RATE
+    )
+    const formData = new FormData()
+    formData.append(
+      "session",
+      String(sessionIdRef.current)
+    )
+    formData.append(
+      "audio",
+      audioBlob,
+      `speaking-session-${sessionIdRef.current}.wav`
+    )
+
+    await api.post("/chat/api/messages/", formData)
+    return true
+  }
+
+  async function finishConversation({
+    goToDashboard = false,
+  } = {}) {
+    if (!sessionIdRef.current || isFinishing) return
+
+    if (
+      isAssessment &&
+      currentQuestionIndexRef.current <
+        questionsRef.current.length
+    ) {
+      setError(
+        `Avval barcha savollarga javob bering. ` +
+          `Qolgan savollar: ${
+            questionsRef.current.length -
+            currentQuestionIndexRef.current
+          } ta.`
+      )
+      return
+    }
+
     setStatus("finishing")
+    setError("")
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    })
+    intentionalCloseRef.current = true
     closeLiveConnection()
 
     try {
-      if (sessionIdRef.current) {
-        await api.post(
-          `/chat/api/sessions/${sessionIdRef.current}/finish/`
+      try {
+        await uploadSessionAudio()
+      } catch (audioError) {
+        console.error(
+          "Audio saqlanmadi:",
+          audioError.response?.data || audioError.message
+        )
+        setNotice(
+          "Audio saqlanmadi, lekin matn bo‘yicha natija chiqariladi."
         )
       }
 
-      navigate("/analytics")
+      let response
+
+      if (mode === "placement") {
+        response = await api.post(
+          "/levels/api/placement/finish/"
+        )
+      } else if (mode === "stage-exam") {
+        response = await api.post(
+          `/levels/api/stage-exam/${assessmentAttemptIdRef.current}/finish/`
+        )
+      } else {
+        response = await api.post(
+          `/chat/api/sessions/${sessionIdRef.current}/finish/`,
+          {
+            duration_seconds: Math.max(
+              1,
+              Math.round(
+                capturedSampleCountRef.current /
+                  LIVE_SAMPLE_RATE
+              )
+            ),
+          }
+        )
+      }
+
+      setResult(response.data)
+      setStatus("completed")
+
+      if (
+        mode === "lesson" ||
+        mode === "free"
+      ) {
+        await loadSessionFeedback(
+          response.data.feedback_created
+        )
+      }
+
+      if (goToDashboard) {
+        navigate("/dashboard")
+      }
     } catch (err) {
       console.error(err)
-      setError("Sessiyani yakunlab bo‘lmadi.")
+      setError(getErrorMessage(err))
       setStatus("idle")
     }
   }
 
+  function requestDashboardExit() {
+    if (isFinishing) return
+
+    const hasUnfinishedSession =
+      sessionIdRef.current &&
+      status !== "completed" &&
+      !result
+
+    if (!hasUnfinishedSession) {
+      navigate("/dashboard")
+      return
+    }
+
+    exitDialogOpenRef.current = true
+    setShowExitDialog(true)
+  }
+
+  function togglePause() {
+    const socket = socketRef.current
+
+    if (
+      !isActive ||
+      !socket ||
+      socket.readyState !== WebSocket.OPEN
+    ) {
+      return
+    }
+
+    if (!isPausedRef.current) {
+      isPausedRef.current = true
+      setIsPaused(true)
+      stopElapsedTimer()
+      stopPlayingAudio()
+      setNotice(
+        "Dars pauzada. Tayyor bo‘lganda davom ettiring."
+      )
+
+      socket.send(
+        JSON.stringify({
+          realtimeInput: {
+            text:
+              "Pause the lesson now. Do not ask a new " +
+              "question and wait silently until the " +
+              "application tells you to resume.",
+          },
+        })
+      )
+      return
+    }
+
+    isPausedRef.current = false
+    setIsPaused(false)
+    setNotice("")
+    startElapsedTimer()
+
+    socket.send(
+      JSON.stringify({
+        realtimeInput: {
+          text:
+            "Resume the lesson from the current unfinished " +
+            "task. Do not restart the lesson and do not " +
+            "repeat completed tasks. Repeat only the last " +
+            "unfinished question if necessary.",
+        },
+      })
+    )
+  }
+
+  function cancelDashboardExit() {
+    exitDialogOpenRef.current = false
+    setShowExitDialog(false)
+  }
+
+  async function finishAndExitToDashboard() {
+    exitDialogOpenRef.current = false
+    setShowExitDialog(false)
+
+    await finishConversation({
+      goToDashboard: true,
+    })
+  }
+
+  async function loadSessionFeedback(shouldLoad) {
+    if (!shouldLoad || !sessionIdRef.current) return
+
+    try {
+      const response = await api.get(
+        `/chat/api/sessions/${sessionIdRef.current}/feedback/`
+      )
+      setFeedback(response.data)
+    } catch (err) {
+      if (err.response?.status !== 404) {
+        console.error(err)
+      }
+    }
+  }
+
+  async function retryFeedback() {
+    if (!sessionIdRef.current) return
+
+    setRetryingFeedback(true)
+    setError("")
+
+    try {
+      const response = await api.post(
+        `/chat/api/sessions/${sessionIdRef.current}/retry-feedback/`
+      )
+      setFeedback(response.data.feedback)
+      setResult((current) => ({
+        ...current,
+        feedback_created: true,
+      }))
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setRetryingFeedback(false)
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb]">
-      <header className="border-b border-[#e4e7ec] bg-white">
-        <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-5">
-          <Link
-            to="/dashboard"
-            className="flex items-center gap-2 font-semibold text-[#667085]"
+    <div className="min-h-screen bg-[#f6f8fc] pb-24 text-[#172033] lg:pb-0">
+      <AppSidebar active="speaking" />
+
+      <div className="lg:pl-64">
+      <header className="sticky top-0 z-30 border-b border-[#e8ecf3] bg-white/95 backdrop-blur">
+        <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-3 px-5 md:px-8">
+          <button
+            type="button"
+            onClick={requestDashboardExit}
+            disabled={isFinishing}
+            className="flex items-center gap-2 rounded-xl px-3 py-2 font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
           >
             <ArrowLeft size={19} />
             Dashboard
-          </Link>
+          </button>
 
           <div className="text-center">
-            <h1 className="font-bold text-[#182033]">
-              Live speaking
+            <h1 className="font-black tracking-tight text-slate-950">
+              {pageTitle}
             </h1>
-
             <p className="text-xs text-[#198267]">
               {isActive
-                ? "Real-time suhbat faol"
-                : "AI speaking partner"}
+                ? isPaused
+                  ? "Dars pauzada"
+                  : "SpeakAI ustoz tinglayapti"
+                : mode === "lesson"
+                  ? "AI bilan teacher-led dars"
+                  : isAssessment
+                    ? "Speaking baholash"
+                    : "Erkin mashq"}
             </p>
           </div>
 
           <button
             type="button"
-            onClick={finishConversation}
-            disabled={status === "finishing"}
-            className="flex items-center gap-2 rounded-xl bg-red-50 px-4 py-2.5 font-bold text-red-600 disabled:opacity-50"
+            onClick={() => finishConversation()}
+            disabled={
+              !sessionIdRef.current ||
+              isFinishing ||
+              status === "completed"
+            }
+            className="flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 font-bold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 sm:px-4"
           >
             <PhoneOff size={18} />
-            Tugatish
+            <span className="hidden sm:inline">Yakunlash</span>
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-10">
+      <main className="mx-auto max-w-7xl px-5 py-7 md:px-8 md:py-8">
         {error && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
             {error}
           </div>
         )}
 
-        <section className="rounded-[32px] border border-[#e4e7ec] bg-white p-7 text-center shadow-sm md:p-12">
-          <div className="relative mx-auto flex h-56 w-56 items-center justify-center">
-            {isActive && (
-              <>
-                <span className="absolute inset-0 animate-ping rounded-full bg-[#3457d5]/10" />
-                <span className="absolute inset-5 animate-pulse rounded-full bg-[#3457d5]/10" />
-              </>
+        {notice && (
+          <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-700">
+            {notice}
+          </div>
+        )}
+
+        {result ? (
+          <ResultPanel
+            mode={mode}
+            result={result}
+            feedback={feedback}
+            retryingFeedback={retryingFeedback}
+            onRetryFeedback={retryFeedback}
+          />
+        ) : (
+          <>
+            {isAssessment && questions.length > 0 && (
+              <AssessmentProgress
+                questions={questions}
+                currentIndex={currentQuestionIndex}
+              />
             )}
 
-            <div
-              className={`relative flex h-40 w-40 items-center justify-center rounded-full ${
-                isActive
-                  ? "bg-[#3457d5] text-white"
-                  : "bg-[#edf0ff] text-[#3457d5]"
-              }`}
-            >
-              {isConnecting ? (
-                <LoaderCircle
-                  size={58}
-                  className="animate-spin"
-                />
-              ) : isActive ? (
-                <Radio size={58} />
+            {mode === "lesson" && tasks.length > 0 && (
+              <TaskStrip tasks={tasks} />
+            )}
+
+            <section className="relative overflow-hidden rounded-[24px] border border-[#e5eaf2] bg-white px-5 py-8 text-center shadow-[0_8px_30px_rgba(31,54,91,0.06)] md:px-8 md:py-10">
+              <div className="relative mx-auto mb-6 inline-flex items-center justify-center gap-2 rounded-full border border-[#e3e9f2] bg-[#f7f9fc] px-4 py-2 text-sm font-bold tabular-nums text-[#526078]">
+                <Clock3 size={17} />
+                {formatDuration(elapsedSeconds)}
+              </div>
+
+              <TeacherAvatar
+                speaking={
+                  isActive &&
+                  isAiSpeaking &&
+                  !isPaused
+                }
+                active={isActive}
+                paused={isPaused}
+                loading={
+                  isConnecting || isFinishing
+                }
+              />
+
+              <h2 className="relative mt-4 text-xl font-bold tracking-tight text-[#172033] md:text-2xl">
+                {isConnecting
+                  ? "Dars tayyorlanmoqda..."
+                  : isFinishing
+                    ? "Natija hisoblanmoqda..."
+                    : isActive
+                      ? isPaused
+                        ? "Dars pauzada"
+                        : "Gapiring, SpeakAI sizni tinglayapti"
+                      : "Ovozli mashg‘ulotni boshlang"}
+              </h2>
+
+              {isAssessment && currentQuestion ? (
+                <div className="relative mx-auto mt-4 max-w-2xl rounded-xl border border-[#dfe8fa] bg-[#f3f7ff] p-5 text-left">
+                  <p className="text-sm font-bold text-[#1769ff]">
+                    {currentQuestionIndex + 1}-savol · kamida{" "}
+                    {currentQuestion.minimum_sentences} ta gap
+                  </p>
+                  <p className="mt-2 text-lg font-semibold leading-7 text-[#172033]">
+                    {currentQuestion.question_text}
+                  </p>
+                </div>
               ) : (
-                <Mic size={58} />
+                <p className="relative mx-auto mt-2 max-w-xl text-sm leading-6 text-[#707b91] md:text-base md:leading-7">
+                  Inglizcha gapiring. Tushunmasangiz
+                  o‘zbekcha so‘rashingiz mumkin — ustoz
+                  tushuntirib, mashqni yana inglizchaga
+                  qaytaradi.
+                </p>
               )}
+
+              {!isActive &&
+                !isConnecting &&
+                !isFinishing && (
+                  <button
+                    type="button"
+                    onClick={startConversation}
+                    className="relative mt-6 inline-flex items-center gap-3 rounded-xl bg-[#1769ff] px-7 py-3.5 font-bold text-white shadow-md shadow-blue-200 transition hover:bg-[#0758e8]"
+                  >
+                    <Mic size={21} />
+                    {sessionIdRef.current
+                      ? "Davom ettirish"
+                      : "Boshlash"}
+                  </button>
+                )}
+
+              {isActive && (
+                <div className="relative mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={togglePause}
+                    className={`inline-flex items-center gap-3 rounded-2xl px-7 py-4 font-bold text-white ${
+                      isPaused
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-amber-500 hover:bg-amber-600"
+                    }`}
+                  >
+                    {isPaused ? (
+                      <Play size={21} />
+                    ) : (
+                      <Pause size={21} />
+                    )}
+                    {isPaused
+                      ? "Davom ettirish"
+                      : "Pauza"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => finishConversation()}
+                    className="inline-flex items-center gap-3 rounded-2xl bg-red-500 px-8 py-4 font-bold text-white hover:bg-red-600"
+                  >
+                    <PhoneOff size={21} />
+                    Yakunlash
+                  </button>
+                </div>
+              )}
+            </section>
+
+            <section className="mt-6 grid gap-5 md:grid-cols-2">
+              <TranscriptCard
+                icon={User}
+                title="Siz"
+                text={
+                  userTranscript ||
+                  "Gapirganingiz shu yerda ko‘rinadi..."
+                }
+              />
+              <TranscriptCard
+                icon={Bot}
+                title="SpeakAI ustoz"
+                text={
+                  aiTranscript ||
+                  "Ustoz javobining matni shu yerda ko‘rinadi..."
+                }
+                speaking={isActive}
+              />
+            </section>
+
+            <ConversationHistory messages={messages} />
+          </>
+        )}
+      </main>
+      </div>
+
+      {showExitDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#101828]/55 px-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exit-dialog-title"
+            className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl md:p-8"
+          >
+            <h2
+              id="exit-dialog-title"
+              className="text-2xl font-bold text-[#182033]"
+            >
+              Dars hali tugamagan
+            </h2>
+
+            <p className="mt-3 leading-7 text-[#667085]">
+              Dashboardga chiqishdan oldin dars yakunlanadi
+              va hozirgacha aytgan javoblaringiz baholanadi.
+            </p>
+
+            <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={cancelDashboardExit}
+                className="rounded-xl border border-[#d0d5dd] px-5 py-3 font-bold text-[#344054] hover:bg-[#f7f8fa]"
+              >
+                Darsga qaytish
+              </button>
+
+              <button
+                type="button"
+                onClick={finishAndExitToDashboard}
+                className="rounded-xl bg-[#3457d5] px-5 py-3 font-bold text-white hover:bg-[#2948bd]"
+              >
+                Yakunlash va Dashboardga chiqish
+              </button>
             </div>
           </div>
-
-          <h2 className="mt-5 text-3xl font-bold text-[#182033]">
-            {isConnecting
-              ? "Gemini ulanmoqda..."
-              : isActive
-                ? "Gapiring, SpeakAI sizni tinglayapti"
-                : "Ovozli suhbatni boshlang"}
-          </h2>
-
-          <p className="mx-auto mt-3 max-w-xl leading-7 text-[#667085]">
-            Inglizcha gapiring. Tushunmasangiz o‘zbekcha
-            so‘rashingiz mumkin — SpeakAI tushuntirib,
-            suhbatni yana inglizchaga qaytaradi.
-          </p>
-
-          {!isActive && !isConnecting && (
-            <button
-              type="button"
-              onClick={startConversation}
-              className="mt-8 inline-flex items-center gap-3 rounded-2xl bg-[#3457d5] px-8 py-4 font-bold text-white hover:bg-[#2948bd]"
-            >
-              <Mic size={21} />
-              Suhbatni boshlash
-            </button>
-          )}
-
-          {isActive && (
-            <button
-              type="button"
-              onClick={finishConversation}
-              className="mt-8 inline-flex items-center gap-3 rounded-2xl bg-red-500 px-8 py-4 font-bold text-white hover:bg-red-600"
-            >
-              <PhoneOff size={21} />
-              Suhbatni tugatish
-            </button>
-          )}
-        </section>
-
-        <section className="mt-6 grid gap-5 md:grid-cols-2">
-          <TranscriptCard
-            icon={User}
-            title="Siz"
-            text={
-              userTranscript ||
-              "Gapirganingiz shu yerda ko‘rinadi..."
-            }
-          />
-
-          <TranscriptCard
-            icon={Bot}
-            title="SpeakAI"
-            text={
-              aiTranscript ||
-              "AI javobining matni shu yerda ko‘rinadi..."
-            }
-            speaking={isActive}
-          />
-        </section>
-
-        <div className="mt-6 flex items-center justify-center gap-2 text-sm text-[#667085]">
-          <Volume2 size={18} />
-          AI javobi ovoz orqali eshitiladi
         </div>
-      </main>
+      )}
     </div>
   )
 }
 
+function TeacherAvatar({
+  speaking,
+  active,
+  paused,
+  loading,
+}) {
+  return (
+    <div
+      className="relative mx-auto h-44 w-44"
+      aria-label={
+        speaking
+          ? "SpeakAI ustoz gapiryapti"
+          : "SpeakAI ustoz"
+      }
+    >
+      <style>{`
+        @keyframes speakai-mouth {
+          0%, 100% { transform: scaleY(0.35); }
+          50% { transform: scaleY(1); }
+        }
+
+        .speakai-mouth {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: speakai-mouth 0.28s ease-in-out infinite;
+        }
+      `}</style>
+
+      <div
+        className={`absolute inset-1 rounded-full transition ${
+          speaking
+            ? "bg-[#1769ff]/10 ring-8 ring-[#1769ff]/5"
+            : "bg-[#eef4ff]"
+        }`}
+      />
+
+      <svg
+        viewBox="0 0 180 180"
+        className="relative h-full w-full drop-shadow-[0_16px_24px_rgba(31,54,91,0.16)]"
+        role="img"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient
+            id="avatarBackground"
+            x1="28"
+            y1="18"
+            x2="154"
+            y2="170"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop stopColor="#F1F6FF" />
+            <stop offset="1" stopColor="#E8E7FF" />
+          </linearGradient>
+          <linearGradient
+            id="avatarShirt"
+            x1="52"
+            y1="125"
+            x2="131"
+            y2="178"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop stopColor="#1769FF" />
+            <stop offset="1" stopColor="#745CFF" />
+          </linearGradient>
+        </defs>
+
+        <circle
+          cx="90"
+          cy="90"
+          r="82"
+          fill="url(#avatarBackground)"
+          stroke="#FFFFFF"
+          strokeWidth="5"
+        />
+
+        <path
+          d="M38 174C41 142 59 126 90 126C121 126 139 142 142 174H38Z"
+          fill="url(#avatarShirt)"
+        />
+        <path
+          d="M76 112H104V137C97 143 83 143 76 137V112Z"
+          fill="#F2BE9B"
+        />
+
+        <ellipse
+          cx="90"
+          cy="75"
+          rx="46"
+          ry="50"
+          fill="#2D3550"
+        />
+        <circle cx="48" cy="82" r="9" fill="#F7CAA9" />
+        <circle cx="132" cy="82" r="9" fill="#F7CAA9" />
+        <ellipse
+          cx="90"
+          cy="78"
+          rx="39"
+          ry="45"
+          fill="#FFD7B8"
+        />
+
+        <path
+          d="M52 67C55 36 72 25 92 25C118 25 129 43 129 68C116 62 108 51 104 42C94 56 77 65 52 67Z"
+          fill="#303852"
+        />
+
+        <path
+          d="M67 75C71 72 76 72 80 75"
+          fill="none"
+          stroke="#4B5266"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <path
+          d="M100 75C104 72 109 72 113 75"
+          fill="none"
+          stroke="#4B5266"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        />
+        <circle cx="74" cy="82" r="3.2" fill="#26304A" />
+        <circle cx="106" cy="82" r="3.2" fill="#26304A" />
+        <circle cx="73" cy="81" r="1" fill="#FFFFFF" />
+        <circle cx="105" cy="81" r="1" fill="#FFFFFF" />
+
+        <path
+          d="M90 84L87 95C89 97 92 97 94 95"
+          fill="none"
+          stroke="#D89B7C"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        <circle
+          cx="63"
+          cy="96"
+          r="5"
+          fill="#F6A6A0"
+          opacity="0.3"
+        />
+        <circle
+          cx="117"
+          cy="96"
+          r="5"
+          fill="#F6A6A0"
+          opacity="0.3"
+        />
+
+        {speaking ? (
+          <ellipse
+            cx="90"
+            cy="108"
+            rx="8"
+            ry="7"
+            fill="#A94E5D"
+            className="speakai-mouth"
+          />
+        ) : (
+          <path
+            d="M82 105C87 111 94 111 99 105"
+            fill="none"
+            stroke="#A94E5D"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        )}
+
+        <path
+          d="M49 72C44 45 59 30 78 24"
+          fill="none"
+          stroke="#1769FF"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <rect
+          x="43"
+          y="70"
+          width="10"
+          height="25"
+          rx="5"
+          fill="#1769FF"
+        />
+        <path
+          d="M48 94C50 106 57 112 67 114"
+          fill="none"
+          stroke="#1769FF"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle cx="69" cy="114" r="4" fill="#1769FF" />
+      </svg>
+
+      <span
+        className={`absolute bottom-2 right-3 flex h-8 w-8 items-center justify-center rounded-full border-4 border-white ${
+          paused
+            ? "bg-amber-500 text-white"
+            : active
+              ? "bg-emerald-500 text-white"
+              : "bg-slate-300 text-white"
+        }`}
+      >
+        {loading ? (
+          <LoaderCircle
+            size={15}
+            className="animate-spin"
+          />
+        ) : paused ? (
+          <Pause size={14} />
+        ) : (
+          <span className="h-2.5 w-2.5 rounded-full bg-white" />
+        )}
+      </span>
+    </div>
+  )
+}
+
+function AssessmentProgress({ questions, currentIndex }) {
+  const answered = Math.min(currentIndex, questions.length)
+
+  return (
+    <section className="mb-6 rounded-3xl border border-[#e4e7ec] bg-white p-5">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-[#667085]">
+            Savollar
+          </p>
+          <p className="mt-1 font-bold text-[#182033]">
+            {answered}/{questions.length} javob saqlandi
+          </p>
+        </div>
+        <Target className="text-[#3457d5]" />
+      </div>
+      <div className="mt-4 flex gap-2">
+        {questions.map((question, index) => (
+          <span
+            key={question.id}
+            className={`h-2 flex-1 rounded-full ${
+              index < answered
+                ? "bg-emerald-500"
+                : index === currentIndex
+                  ? "bg-[#3457d5]"
+                  : "bg-[#e8ebf0]"
+            }`}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function TaskStrip({ tasks }) {
+  return (
+    <section className="mb-6 rounded-[22px] border border-[#e5eaf2] bg-white p-5 shadow-[0_6px_22px_rgba(31,54,91,0.05)]">
+      <div>
+        <p className="font-black text-slate-950">
+          Bugungi dars yo‘li
+        </p>
+        <p className="mt-1 text-sm text-slate-500">
+          Bilgan bosqichingiz avtomatik o‘tiladi — aynan shu
+          tartibda takrorlash shart emas.
+        </p>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {tasks.map((task, index) => {
+          const source = task.task || task
+          const title =
+            getLocalizedTaskTitle(
+              source.task_type ||
+                source.task__task_type,
+              source.title ||
+                source.task__title,
+              index
+            )
+          const taskStatus =
+            task.status || "not_started"
+
+          return (
+            <div
+              key={source.id || index}
+              className={`rounded-2xl border p-4 ${
+                taskStatus === "completed"
+                  ? "border-emerald-200 bg-emerald-50"
+                  : taskStatus === "in_progress"
+                    ? "border-indigo-200 bg-indigo-50"
+                    : "border-slate-100 bg-slate-50"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {taskStatus === "completed" ? (
+                  <CheckCircle2
+                    size={17}
+                    className="text-emerald-600"
+                  />
+                ) : (
+                  <Circle
+                    size={17}
+                    className="text-[#98a2b3]"
+                  />
+                )}
+                <span className="text-xs font-bold text-[#667085]">
+                  {index + 1}-qadam
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-[#182033]">
+                {title}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                {getTaskDescription(
+                  source.task_type ||
+                    source.task__task_type
+                )}
+              </p>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function ResultPanel({
+  mode,
+  result,
+  feedback,
+  retryingFeedback,
+  onRetryFeedback,
+}) {
+  const lessonResult = result.lesson_result
+  const scoreSource =
+    mode === "placement" || mode === "stage-exam"
+      ? result
+      : feedback
+  const taskResults = lessonResult?.tasks || []
+  const feedbackUnavailable =
+    (mode === "lesson" || mode === "free") &&
+    !feedback
+
+  return (
+    <section className="rounded-[32px] border border-white bg-white/95 p-6 shadow-2xl shadow-slate-200/60 md:p-9">
+      <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+        <div>
+          <p className="font-bold text-emerald-600">
+            Mashg‘ulot yakunlandi
+          </p>
+          <h2 className="mt-2 text-3xl font-bold text-[#182033]">
+            {mode === "placement"
+              ? `${result.assigned_stage_name || "Daraja"} bosqichi`
+              : mode === "stage-exam"
+                ? result.passed
+                  ? "Imtihondan o‘tdingiz"
+                  : "Yana mashq kerak"
+                : lessonResult?.progress?.status ===
+                    "mastered"
+                  ? "Dars o‘zlashtirildi"
+                  : "Natijangiz tayyor"}
+          </h2>
+          <p className="mt-2 max-w-2xl leading-7 text-[#667085]">
+            {scoreSource?.feedback ||
+              feedback?.feedback ||
+              "Natijalar quyida ko‘rsatilgan."}
+          </p>
+        </div>
+
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3.5 font-bold text-white shadow-lg shadow-indigo-200 transition hover:-translate-y-0.5"
+        >
+          Dashboardga qaytish
+        </Link>
+      </div>
+
+      {scoreSource && (
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ScoreCard
+            label="Grammatika"
+            value={scoreSource.grammar_score}
+          />
+          <ScoreCard
+            label="Ravonlik"
+            value={scoreSource.fluency_score}
+          />
+          <ScoreCard
+            label="Lug‘at"
+            value={scoreSource.vocabulary_score}
+          />
+          <ScoreCard
+            label="Talaffuz"
+            value={scoreSource.pronunciation_score}
+          />
+        </div>
+      )}
+
+      {taskResults.length > 0 && (
+        <div className="mt-8">
+          <h3 className="text-xl font-bold text-[#182033]">
+            Dars bosqichlari
+          </h3>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {taskResults.map((task, index) => (
+              <div
+                key={task.task__number || index}
+                className={`rounded-2xl border p-5 ${
+                  task.status === "completed"
+                    ? "border-emerald-200 bg-emerald-50"
+                    : "border-amber-200 bg-amber-50"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="font-bold text-[#182033]">
+                    {getLocalizedTaskTitle(
+                      task.task__task_type,
+                      task.task__title,
+                      index
+                    )}
+                  </p>
+                  <span className="font-bold">
+                    {task.status === "completed"
+                      ? `${task.score}%`
+                      : "Bajarilmadi"}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-6 text-[#667085]">
+                  {task.feedback}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {feedback?.mistakes && (
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <ResultText
+            title="Xatolar"
+            text={
+              Array.isArray(feedback.mistakes)
+                ? feedback.mistakes.join("; ")
+                : feedback.mistakes
+            }
+          />
+          <ResultText
+            title="Tavsiya"
+            text={feedback.suggestions}
+          />
+        </div>
+      )}
+
+      {feedbackUnavailable && (
+        <div className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <p className="font-bold text-amber-800">
+            AI baholash hali yaratilmagan
+          </p>
+          <p className="mt-2 text-sm leading-6 text-amber-700">
+            Yetarli suhbat bo‘lgan bo‘lsa, baholashni qayta
+            ishga tushiring.
+          </p>
+          <button
+            type="button"
+            onClick={onRetryFeedback}
+            disabled={retryingFeedback}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-700 px-4 py-2.5 font-bold text-white disabled:opacity-50"
+          >
+            {retryingFeedback ? (
+              <LoaderCircle
+                size={18}
+                className="animate-spin"
+              />
+            ) : (
+              <RotateCcw size={18} />
+            )}
+            Baholashni qayta urinish
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function ScoreCard({ label, value }) {
+  const normalized =
+    value === null || value === undefined
+      ? 0
+      : value
+
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5">
+      <p className="text-sm font-semibold text-[#667085]">
+        {label}
+      </p>
+      <p className="mt-2 text-3xl font-bold text-[#182033]">
+        {normalized}%
+      </p>
+    </div>
+  )
+}
+
+function ResultText({ title, text }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5">
+      <p className="font-bold text-[#182033]">{title}</p>
+      <p className="mt-2 leading-7 text-[#667085]">
+        {text || "—"}
+      </p>
+    </div>
+  )
+}
+
+function ConversationHistory({ messages }) {
+  return (
+    <section className="mt-6 rounded-[28px] border border-white bg-white/90 p-6 shadow-lg shadow-slate-200/40">
+      <h3 className="text-xl font-bold text-[#182033]">
+        Suhbat tarixi
+      </h3>
+
+      {messages.length === 0 ? (
+        <p className="mt-5 text-[#667085]">
+          Suhbat boshlanganda barcha gaplar shu yerda
+          ko‘rinadi.
+        </p>
+      ) : (
+        <div className="mt-5 flex max-h-[500px] flex-col gap-4 overflow-y-auto">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={`flex ${
+                message.sender === "user"
+                  ? "justify-end"
+                  : "justify-start"
+              }`}
+            >
+              <div
+                className={`max-w-[85%] rounded-2xl px-5 py-3 md:max-w-[75%] ${
+                  message.sender === "user"
+                    ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-100"
+                    : "border border-slate-100 bg-slate-50 text-slate-700"
+                }`}
+              >
+                <p className="mb-1 text-xs font-bold opacity-70">
+                  {message.sender === "user"
+                    ? "Siz"
+                    : "SpeakAI"}
+                </p>
+                <p className="leading-7">
+                  {message.text}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
 
 function TranscriptCard({
   icon: Icon,
@@ -521,17 +1860,15 @@ function TranscriptCard({
   speaking = false,
 }) {
   return (
-    <article className="rounded-3xl border border-[#e4e7ec] bg-white p-6">
+    <article className="rounded-[26px] border border-white bg-white/90 p-6 shadow-lg shadow-slate-200/40">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#edf0ff] text-[#3457d5]">
           <Icon size={20} />
         </span>
-
         <div>
           <h3 className="font-bold text-[#182033]">
             {title}
           </h3>
-
           {speaking && (
             <p className="text-xs text-[#198267]">
               Live
@@ -539,7 +1876,6 @@ function TranscriptCard({
           )}
         </div>
       </div>
-
       <p className="mt-5 min-h-16 leading-7 text-[#667085]">
         {text}
       </p>
@@ -547,5 +1883,227 @@ function TranscriptCard({
   )
 }
 
+function getLocalizedTaskTitle(
+  taskType,
+  fallbackTitle,
+  index
+) {
+  const titles = {
+    explanation: "Dars tilini tushunish",
+    guided_practice: "Foydali javoblar tuzish",
+    correction: "Aniqlik va tabiiylikni yaxshilash",
+    roleplay: "Haqiqiy vaziyatda inglizcha gapirish",
+    free_speaking: "Ko‘nikmani mustaqil ko‘rsatish",
+  }
+
+  return (
+    titles[taskType] ||
+    fallbackTitle ||
+    `${index + 1}-topshiriq`
+  )
+}
+
+function getTaskDescription(taskType) {
+  const descriptions = {
+    explanation: "Ma’noni tushunish yoki bilganini ko‘rsatish",
+    guided_practice: "Ustoz yordami bilan foydali gap tuzish",
+    correction: "Faqat haqiqiy xato bo‘lsa tuzatib aytish",
+    roleplay: "Kichik hayotiy vaziyatda tabiiy javob berish",
+    free_speaking: "Yodlangan matnsiz mustaqil gapirish",
+  }
+
+  return descriptions[taskType] || "Speaking ko‘nikmasi"
+}
+
+function buildAssessmentInstruction(type, questions) {
+  const title =
+    type === "placement"
+      ? "English placement assessment"
+      : "English stage exam"
+  const questionList = questions
+    .map(
+      (question, index) =>
+        `${index + 1}. ${question.question_text} ` +
+        `(minimum ${question.minimum_sentences} sentences)`
+    )
+    .join("\n")
+
+  return `
+You are SpeakAI conducting an ${title} for an Uzbek learner.
+
+QUESTIONS:
+${questionList}
+
+RULES:
+- This is an assessment, not a teaching lesson.
+- Ask only the exact question supplied by the application.
+- Ask one question at a time and keep your response short.
+- Do not answer the question for the student.
+- Do not correct the answer during the assessment.
+- If the student says "tushunmadim", "bilmayman", or asks
+  for clarification in Uzbek, briefly explain the question
+  in simple Uzbek without giving a full answer, then invite
+  the student to answer in English.
+- Never interpret Uzbek speech as Korean, Chinese, Japanese
+  or Russian. Transcribe with Latin letters.
+- After a normal answer, acknowledge it briefly and wait.
+  The application will supply the next question.
+`
+}
+
+function buildFreePracticeInstruction() {
+  return `
+You are SpeakAI, a patient English speaking teacher for an
+Uzbek learner.
+
+Teach instead of merely chatting. Ask one thing at a time.
+Adapt English to the student's level. Let the student speak
+more than you. Correct only important mistakes and ask the
+student to repeat the corrected sentence.
+
+If the student speaks Uzbek, says "bilmayman" or
+"tushunmadim", immediately explain in simple Uzbek, give one
+short English example, then gently return to English.
+
+Never interpret Uzbek speech as Korean, Chinese, Japanese,
+Russian or another language. Use Latin letters. Keep every
+teacher response short and conversational.
+`
+}
+
+function buildQuestionPrompt(question, number, total) {
+  return (
+    `Ask question ${number} of ${total} now. ` +
+    `Use this exact English question: "${question.question_text}". ` +
+    `The student should answer in at least ` +
+    `${question.minimum_sentences} sentences. ` +
+    "Do not answer it yourself."
+  )
+}
+
+function isHelpRequest(text) {
+  return /(^|\s)(bilmayman|tushunmadim|tushunmayapman|yordam|qanday javob|nima degani)(\s|$)/i.test(
+    text
+  )
+}
+
+function containsUnsupportedScript(text) {
+  return /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/u.test(
+    text
+  )
+}
+
+function getErrorMessage(error) {
+  return (
+    error.response?.data?.detail ||
+    error.response?.data?.error ||
+    error.message ||
+    "Xatolik yuz berdi. Qayta urinib ko‘ring."
+  )
+}
+
+function formatDuration(totalSeconds) {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${String(minutes).padStart(2, "0")}:${String(
+    seconds
+  ).padStart(2, "0")}`
+}
+
+function float32ToInt16(floatData) {
+  const output = new Int16Array(floatData.length)
+
+  for (let index = 0; index < floatData.length; index += 1) {
+    const sample = Math.max(
+      -1,
+      Math.min(1, floatData[index])
+    )
+    output[index] =
+      sample < 0
+        ? sample * 0x8000
+        : sample * 0x7fff
+  }
+
+  return output
+}
+
+function resampleAudio(input, sourceRate, targetRate) {
+  if (sourceRate === targetRate) {
+    return new Float32Array(input)
+  }
+
+  const outputLength = Math.max(
+    1,
+    Math.round(
+      input.length * (targetRate / sourceRate)
+    )
+  )
+  const output = new Float32Array(outputLength)
+  const ratio = sourceRate / targetRate
+
+  for (
+    let outputIndex = 0;
+    outputIndex < outputLength;
+    outputIndex += 1
+  ) {
+    const sourcePosition = outputIndex * ratio
+    const leftIndex = Math.floor(sourcePosition)
+    const rightIndex = Math.min(
+      leftIndex + 1,
+      input.length - 1
+    )
+    const fraction = sourcePosition - leftIndex
+    output[outputIndex] =
+      input[leftIndex] * (1 - fraction) +
+      input[rightIndex] * fraction
+  }
+
+  return output
+}
+
+function buildWavBlob(chunks, sampleRate) {
+  const totalSamples = chunks.reduce(
+    (sum, chunk) => sum + chunk.length,
+    0
+  )
+  const buffer = new ArrayBuffer(44 + totalSamples * 2)
+  const view = new DataView(buffer)
+
+  writeAscii(view, 0, "RIFF")
+  view.setUint32(4, 36 + totalSamples * 2, true)
+  writeAscii(view, 8, "WAVE")
+  writeAscii(view, 12, "fmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  writeAscii(view, 36, "data")
+  view.setUint32(40, totalSamples * 2, true)
+
+  let offset = 44
+
+  for (const chunk of chunks) {
+    for (let index = 0; index < chunk.length; index += 1) {
+      view.setInt16(offset, chunk[index], true)
+      offset += 2
+    }
+  }
+
+  return new Blob([buffer], {
+    type: "audio/wav",
+  })
+}
+
+function writeAscii(view, offset, value) {
+  for (let index = 0; index < value.length; index += 1) {
+    view.setUint8(
+      offset + index,
+      value.charCodeAt(index)
+    )
+  }
+}
 
 export default Speaking

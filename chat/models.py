@@ -1,7 +1,44 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
+
+from levels.models import Lesson
 
 # Create your models here.
+
+
+
+
+class DailyPractice(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="daily_practices",
+    )
+    date = models.DateField(
+        default=timezone.localdate
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+    updated_at = models.DateTimeField(
+        auto_now_add=True
+    )
+    
+    class Meta:
+        ordering = ["-date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="unique_daily_practice_per_user",
+            )
+        ]
+
+
+    def __str__(self):
+        return f"{self.user.username} - {self.date}"
+    
+
 class SpeakingSession(models.Model):
 
     SESSION_TYPES = [
@@ -18,6 +55,22 @@ class SpeakingSession(models.Model):
         User,
         on_delete=models.CASCADE
     )
+    
+    daily_practice = models.ForeignKey(
+        DailyPractice,
+        on_delete=models.CASCADE,
+        related_name="sessions",
+        null=True,
+        blank=True,
+    )
+    
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.SET_NULL,
+        related_name="sessions",
+        null=True,
+        blank=True,
+    ) 
 
     title = models.CharField(max_length=255)
 
@@ -109,3 +162,5 @@ class SessionFeedback(models.Model):
 
     def __str__(self):
         return f"Feedback - Session {self.session.id}"
+    
+    

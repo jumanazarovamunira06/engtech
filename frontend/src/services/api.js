@@ -1,11 +1,11 @@
-import axios from "axios"
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || ""
 
 const api = axios.create({
-  baseURL: "http://127.0.0.1:8000",
-  headers: {
-    "Content-Type": "application/json",
-  },
+  baseURL: API_BASE_URL,
 })
+import axios from "axios"
+
 
 api.interceptors.request.use((config) => {
   const accessToken = localStorage.getItem("access_token")
@@ -27,13 +27,14 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       refreshToken &&
+      originalRequest &&
       !originalRequest._retry
     ) {
       originalRequest._retry = true
 
       try {
         const response = await axios.post(
-          "http://127.0.0.1:8000/users/api/token/refresh/",
+          `${API_BASE_URL}/users/api/token/refresh/`,
           {
             refresh: refreshToken,
           }

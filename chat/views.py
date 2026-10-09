@@ -1,17 +1,38 @@
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
+from levels.models import (
+    LessonAnswerAttempt,
+    LessonProgress,
+    LessonTaskProgress,
+)
+import logging
+
+
+logger = logging.getLogger(__name__)
+from django.db.models import Prefetch
+
 
 from rest_framework import generics, serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import SpeakingSession, Message,SessionFeedback
+from django.db import transaction
+
+from .models import (
+    DailyPractice,
+    Message,
+    SessionFeedback,
+    SpeakingSession,
+)
+
 from .serializers import (
     SpeakingSessionSerializer,
     MessageSerializer,
     ChatRequestSerializer,
-    SessionFeedbackSerializer
+    SessionFeedbackSerializer,
+    DailyPracticeDetailSerializer,
+    DailyPracticeListSerializer,
 )
 from .services import (update_session_analytics,
                        create_session_feedback,
@@ -36,10 +57,66 @@ class SpeakingSessionListCreateAPIView(
         return SpeakingSession.objects.filter(
             user=self.request.user
         ).order_by("-started_at")
-
+        
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        lesson = serializer.validated_data.get("lesson")
 
+        if lesson:
+            try:
+                progress = LessonProgress.objects.get(
+                    user=self.request.user,
+                    lesson=lesson,
+                )
+            except LessonProgress.DoesNotExist:
+                raise serializers.ValidationError(
+                    {
+                        "lesson": (
+                            "Bu dars siz uchun hali ochilmagan."
+                        )
+                    }
+                )
+
+            if progress.status == "locked":
+                raise serializers.ValidationError(
+                    {
+                        "lesson": (
+                            "Avval oldingi darsni "
+                            "o‘zlashtirishingiz kerak."
+                        )
+                    }
+                ) 
+                
+                
+            if progress.status == "available":
+                progress.status = "in_progress"
+
+                if progress.started_at is None:
+                    progress.started_at = timezone.now()
+
+                progress.save(
+                    update_fields=[
+                        "status",
+                        "started_at",
+                        "updated_at",
+                    ]
+                )
+                
+                       
+        
+        daily_practice, created = (
+            DailyPractice.objects.get_or_create(
+                user=self.request.user,
+                date=timezone.localdate(),
+            )
+        )
+
+        serializer.save(
+            user=self.request.user,
+            daily_practice=daily_practice,
+        )
+        daily_practice.save(
+            update_fields=["updated_at"]
+        )
 
 class MessageListCreateAPIView(
     generics.ListCreateAPIView
@@ -53,9 +130,16 @@ class MessageListCreateAPIView(
     ]
 
     def get_queryset(self):
-        return Message.objects.filter(
+        queryset = Message.objects.filter(
             session__user=self.request.user
-        ).order_by("created_at")
+        )
+
+        session_id = self.request.query_params.get("session")
+
+        if session_id:
+            queryset = queryset.filter(session_id=session_id)
+
+        return queryset.order_by("created_at")
 
     def perform_create(self, serializer):
         session = serializer.validated_data["session"]
@@ -103,56 +187,325 @@ class FinishSpeakingSessionAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        try:
-            session = SpeakingSession.objects.get(
-                pk=pk,
-                user=request.user,
-            )
-        except SpeakingSession.DoesNotExist:
-            return Response(
-                {"detail": "Session topilmadi."},
-                status=status.HTTP_404_NOT_FOUND,
+        with transaction.atomic():
+            try:
+                session = (
+                    SpeakingSession.objects
+                    .select_for_update()
+                    .get(
+                        pk=pk,
+                        user=request.user,
+                    )
+                )
+            except SpeakingSession.DoesNotExist:
+                return Response(
+                    {
+                        "detail": (
+                            "Session topilmadi."
+                        )
+                    },
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            if (
+                session.status == "completed"
+                or session.ended_at is not None
+            ):
+                return Response(
+                    {
+                        "detail": (
+                            "Bu session avval tugatilgan."
+                        )
+                    },
+                    status=(
+                        status.HTTP_400_BAD_REQUEST
+                    ),
+                )
+
+            has_session_activity = (
+                Message.objects.filter(
+                    session=session,
+                    sender="user",
+                ).exists()
+                or LessonAnswerAttempt.objects.filter(
+                    session=session
+                ).exists()
             )
 
-        if (
-            session.status == "completed"
-            or session.ended_at is not None
-        ):
+            session.ended_at = timezone.now()
+
+            wall_duration = max(
+                0,
+                int(
+                    (
+                        session.ended_at
+                        - session.started_at
+                    ).total_seconds()
+                ),
+            )
+
+            reported_duration = request.data.get(
+                "duration_seconds"
+            )
+
+            if not has_session_activity:
+                session.duration = 0
+            elif reported_duration is None:
+                # Eski frontend bilan vaqtincha moslik.
+                session.duration = wall_duration
+            else:
+                try:
+                    reported_duration = int(
+                        reported_duration
+                    )
+                except (TypeError, ValueError):
+                    return Response(
+                        {
+                            "detail": (
+                                "duration_seconds butun "
+                                "son bo‘lishi kerak."
+                            )
+                        },
+                        status=(
+                            status.HTTP_400_BAD_REQUEST
+                        ),
+                    )
+
+                if reported_duration < 0:
+                    return Response(
+                        {
+                            "detail": (
+                                "duration_seconds manfiy "
+                                "bo‘lishi mumkin emas."
+                            )
+                        },
+                        status=(
+                            status.HTTP_400_BAD_REQUEST
+                        ),
+                    )
+
+                # Frontend yuborgan faol vaqt sessiyaning
+                # umumiy ochiq vaqtidan oshib ketmaydi.
+                session.duration = min(
+                    reported_duration,
+                    wall_duration,
+                )
+
+            session.status = "completed"
+
+            session.save(
+                update_fields=[
+                    "ended_at",
+                    "duration",
+                    "status",
+                ]
+            )
+
+            if (
+                session.lesson_id is not None
+                and has_session_activity
+            ):
+                progress = (
+                    LessonProgress.objects
+                    .select_for_update()
+                    .get(
+                        user=request.user,
+                        lesson=session.lesson,
+                    )
+                )
+
+                progress.attempts_count += 1
+                progress.save(
+                    update_fields=[
+                        "attempts_count",
+                        "updated_at",
+                    ]
+                )
+
+            if session.daily_practice_id:
+                session.daily_practice.save(
+                    update_fields=["updated_at"]
+                )
+
+            analytics_result = (
+                update_session_analytics(session)
+            )
+
+        feedback_created = False
+        feedback = None
+
+        if has_session_activity:
+            try:
+                feedback = create_session_feedback(
+                    session
+                )
+                feedback_created = (
+                    feedback is not None
+                )
+            except Exception:
+                logger.exception(
+                    "Session feedback creation failed."
+                )
+
+        response_data = (
+            SpeakingSessionSerializer(
+                session
+            ).data
+        )
+
+        response_data["analytics"] = (
+            analytics_result
+        )
+        response_data["feedback_created"] = (
+            feedback_created
+        )
+
+        if session.lesson_id is not None:
+            lesson_progress = (
+                LessonProgress.objects.filter(
+                    user=request.user,
+                    lesson=session.lesson,
+                )
+                .values(
+                    "status",
+                    "best_score",
+                    "attempts_count",
+                    "mastered_at",
+                )
+                .first()
+            )
+
+            task_progress = list(
+                LessonTaskProgress.objects.filter(
+                    session=session
+                )
+                .select_related("task")
+                .order_by("task__number")
+                .values(
+                    "task__number",
+                    "task__title",
+                    "task__task_type",
+                    "status",
+                    "score",
+                    "feedback",
+                )
+            )
+
+            response_data["lesson_result"] = {
+                "progress": lesson_progress,
+                "tasks": task_progress,
+            }
+
+        return Response(
+            response_data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class RetrySessionFeedbackAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        session = get_object_or_404(
+            SpeakingSession.objects.select_related(
+                "lesson"
+            ),
+            pk=pk,
+            user=request.user,
+        )
+
+        if session.status != "completed":
             return Response(
                 {
                     "detail": (
-                        "Bu session avval tugatilgan."
+                        "Faqat tugatilgan sessiya "
+                        "bahosini qayta yaratish mumkin."
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        session.ended_at = timezone.now()
-
-        duration_seconds = (
-            session.ended_at - session.started_at
-        ).total_seconds()
-
-        session.duration = int(duration_seconds)
-        session.status = "completed"
-
-        session.save(
-            update_fields=[
-                "ended_at",
-                "duration",
-                "status",
-            ]
+        existing_feedback = (
+            SessionFeedback.objects.filter(
+                session=session
+            )
+            .order_by("id")
+            .first()
         )
 
-        update_session_analytics(session)
-        
-        create_session_feedback(session)
+        if existing_feedback is not None:
+            return Response(
+                {
+                    "created": False,
+                    "feedback": (
+                        SessionFeedbackSerializer(
+                            existing_feedback
+                        ).data
+                    ),
+                },
+                status=status.HTTP_200_OK,
+            )
 
-        serializer = SpeakingSessionSerializer(session)
+        try:
+            feedback = create_session_feedback(
+                session
+            )
+        except Exception:
+            logger.exception(
+                "Session feedback retry failed."
+            )
+
+            return Response(
+                {
+                    "detail": (
+                        "AI baholash vaqtincha "
+                        "ishlamadi. Keyin yana "
+                        "urinib ko‘ring."
+                    )
+                },
+                status=(
+                    status.HTTP_503_SERVICE_UNAVAILABLE
+                ),
+            )
+
+        if feedback is None:
+            return Response(
+                {
+                    "detail": (
+                        "Baholash uchun foydalanuvchi "
+                        "nutqi yetarli emas."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        response_data = {
+            "created": True,
+            "feedback": (
+                SessionFeedbackSerializer(
+                    feedback
+                ).data
+            ),
+        }
+
+        if session.lesson_id is not None:
+            response_data["task_progress"] = list(
+                LessonTaskProgress.objects.filter(
+                    session=session
+                )
+                .order_by("task__number")
+                .values(
+                    "task__number",
+                    "task__title",
+                    "status",
+                    "score",
+                    "feedback",
+                )
+            )
 
         return Response(
-            serializer.data,
-            status=status.HTTP_200_OK,
+            response_data,
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -199,6 +552,15 @@ class ChatAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        previous_messages = list(
+            Message.objects.filter(
+                session=session,
+            )
+            .order_by("-created_at")
+            .values("sender", "content")[:20]
+        )
+        previous_messages.reverse()
+
         Message.objects.create(
             session=session,
             sender="user",
@@ -211,6 +573,7 @@ class ChatAPIView(APIView):
         ai_result = chat_with_ai(
             message=user_message,
             level=profile.current_stage,
+            conversation_history=previous_messages,
         )
 
         ai_response = ai_result["reply"]
@@ -251,4 +614,138 @@ class SessionFeedbackAPIView(generics.RetrieveAPIView):
         return get_object_or_404(
             SessionFeedback,
             session=session,
+        )
+        
+        
+class LiveTranscriptAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        session_id = request.data.get("session")
+        user_transcript = request.data.get(
+            "user_transcript", ""
+        ).strip()
+        ai_transcript = request.data.get(
+            "ai_transcript", ""
+        ).strip()
+
+        try:
+            session = SpeakingSession.objects.get(
+                id=session_id,
+                user=request.user,
+                status="active",
+            )
+        except SpeakingSession.DoesNotExist:
+            return Response(
+                {
+                    "detail": (
+                        "Faol suhbat sessiyasi topilmadi."
+                    )
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not user_transcript and not ai_transcript:
+            return Response(
+                {
+                    "detail": (
+                        "Saqlash uchun suhbat matni yo‘q."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        created_messages = []
+
+        with transaction.atomic():
+            if user_transcript:
+                created_messages.append(
+                    Message.objects.create(
+                        session=session,
+                        sender="user",
+                        content=user_transcript,
+                        message_type="text",
+                    )
+                )
+
+            if ai_transcript:
+                created_messages.append(
+                    Message.objects.create(
+                        session=session,
+                        sender="ai",
+                        content=ai_transcript,
+                        message_type="text",
+                    )
+                )
+
+        return Response(
+            {
+                "saved": True,
+                "message_ids": [
+                    message.id
+                    for message in created_messages
+                ],
+            },
+            status=status.HTTP_201_CREATED,
+        )
+        
+        
+class DailyPracticeHistoryListAPIView(
+    generics.ListAPIView
+):
+    serializer_class = (
+        DailyPracticeListSerializer
+    )
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        sessions = (
+            SpeakingSession.objects
+            .select_related("lesson")
+            .prefetch_related("feedbacks")
+            .order_by("started_at")
+        )
+
+        return (
+            DailyPractice.objects
+            .filter(user=self.request.user)
+            .prefetch_related(
+                Prefetch(
+                    "sessions",
+                    queryset=sessions,
+                )
+            )
+            .order_by("-date")
+        )
+
+
+class DailyPracticeHistoryDetailAPIView(
+    generics.RetrieveAPIView
+):
+    serializer_class = (
+        DailyPracticeDetailSerializer
+    )
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        sessions = (
+            SpeakingSession.objects
+            .select_related("lesson")
+            .prefetch_related(
+                "messages",
+                "feedbacks",
+                "lesson_answer_attempts",
+            )
+            .order_by("started_at")
+        )
+
+        return (
+            DailyPractice.objects
+            .filter(user=self.request.user)
+            .prefetch_related(
+                Prefetch(
+                    "sessions",
+                    queryset=sessions,
+                )
+            )
         )

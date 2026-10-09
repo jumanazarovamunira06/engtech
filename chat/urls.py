@@ -9,6 +9,10 @@ from .views import (
     FinishSpeakingSessionAPIView,
     ChatAPIView,
     SessionFeedbackAPIView,
+    LiveTranscriptAPIView,
+    DailyPracticeHistoryDetailAPIView,
+    DailyPracticeHistoryListAPIView,   
+    RetrySessionFeedbackAPIView,
 )
 
 
@@ -41,7 +45,30 @@ urlpatterns = [
        "api/sessions/<int:pk>/feedback/",
        SessionFeedbackAPIView.as_view(),
        name="session-feedback",
-),
+    ),
+    
+    path(
+        "api/live-transcript/" ,
+        LiveTranscriptAPIView.as_view(),
+        name="live-transcript"
+        
+    ),
+    
+    path(
+        "api/history/",
+        DailyPracticeHistoryListAPIView.as_view(),
+        name="daily-history-list",
+    ),
+    path(
+        "api/history/<int:pk>/",
+        DailyPracticeHistoryDetailAPIView.as_view(),
+        name="daily-history-detail",
+    ),
+    path(
+        "api/sessions/<int:pk>/retry-feedback/",
+        RetrySessionFeedbackAPIView.as_view(),
+        name="retry-session-feedback",
+    ),
 ]
 
 if settings.DEBUG:
@@ -49,3 +76,6 @@ if settings.DEBUG:
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT,
     )
+    
+    
+    

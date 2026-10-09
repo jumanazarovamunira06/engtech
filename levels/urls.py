@@ -1,6 +1,81 @@
 from django.urls import path
-from .views import index
+
+from .views import (
+    CurrentCurriculumAPIView,
+    LessonDetailAPIView,
+    StartLessonAPIView,
+    PlacementStatusAPIView,
+    StartPlacementAPIView,
+    PlacementAnswerAPIView,
+    FinishPlacementAPIView,
+    LessonAnswerAPIView,
+    FinishStageExamAPIView,
+    StageExamAnswerAPIView,
+    StageExamStatusAPIView,
+    StartStageExamAPIView,
+)
+
 
 urlpatterns = [
-    path('', index, name='levels'),
+    path(
+        "api/placement/status/",
+        PlacementStatusAPIView.as_view(),
+        name="placement-status",
+    ),
+    path(
+        "api/placement/start/",
+        StartPlacementAPIView.as_view(),
+        name="placement-start",
+    ),
+    path(
+        "api/curriculum/",
+        CurrentCurriculumAPIView.as_view(),
+        name="current-curriculum",
+    ),
+    path(
+        "api/lessons/<int:pk>/",
+        LessonDetailAPIView.as_view(),
+        name="lesson-detail",
+    ),
+    path(
+        "api/placement/answer/",
+        PlacementAnswerAPIView.as_view(),
+        name="placement-answer",
+    ),
+    path(
+        "api/placement/finish/",
+        FinishPlacementAPIView.as_view(),
+        name="placement-finish",
+    ),
+    path(
+        "api/lessons/answer/",
+        LessonAnswerAPIView.as_view(),
+        name="lesson-answer",
+    ),
+        path(
+        "api/stage-exam/status/",
+        StageExamStatusAPIView.as_view(),
+        name="stage-exam-status",
+    ),
+    path(
+        "api/stage-exam/start/",
+        StartStageExamAPIView.as_view(),
+        name="stage-exam-start",
+    ),
+    path(
+        "api/stage-exam/answer/",
+        StageExamAnswerAPIView.as_view(),
+        name="stage-exam-answer",
+    ),
+    path(
+        "api/stage-exam/<int:pk>/finish/",
+        FinishStageExamAPIView.as_view(),
+        name="stage-exam-finish",
+    ),
+    path(
+        "api/lessons/<int:pk>/start/",
+        StartLessonAPIView.as_view(),
+        name="lesson-start",
+    ),    
+
 ]

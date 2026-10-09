@@ -19,7 +19,7 @@ function Analytics() {
   useEffect(() => {
     async function loadAnalytics() {
       try {
-        const response = await api.get("/analytics/api/dashboard/")
+        const response = await api.get("/analytics/dashboard/")
         setData(response.data)
       } catch {
         setError("Statistikani yuklab bo‘lmadi.")

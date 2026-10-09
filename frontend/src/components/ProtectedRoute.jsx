@@ -4,7 +4,7 @@ function ProtectedRoute({ children }) {
   const token = localStorage.getItem("access_token")
 
   if (!token) {
-    return <Navigate to="/auth/login"replace />
+    return <Navigate to="/auth/login" replace />
   }
 
   return children
