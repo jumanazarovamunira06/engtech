@@ -101,7 +101,7 @@ WSGI_APPLICATION = 'project.wsgi.application'
 #         'ENGINE': 'django.db.backends.postgresql',
 #         'NAME': "engtech_db",
 #         "USER":"postgres",
-#         "PASSWORD": "munira06",
+#         "PASSWORD": "*******",
 #         "HOST" : "localhost",
 #         "PORT" : "5432",
 #     }
