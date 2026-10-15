@@ -302,31 +302,25 @@ class StageExamAnswerSerializer(
         )
 
 
-class StageExamAttemptSerializer(
+class StageExamAnswerSerializer(
     serializers.ModelSerializer
 ):
-    stage_name = serializers.CharField(
-        source="stage.name",
-        read_only=True,
-    )
-
     class Meta:
-        model = StageExamAttempt
+        model = StageExamAnswer
         fields = (
             "id",
-            "stage",
-            "stage_name",
-            "session",
-            "attempt_number",
-            "status",
-            "overall_score",
-            "grammar_score",
-            "fluency_score",
-            "vocabulary_score",
-            "pronunciation_score",
-            "passed",
-            "feedback",
-            "started_at",
-            "completed_at",
+            "attempt",
+            "question",
+            "transcript",
+            "audio",
+            "sentence_count",
+            "answered_at",
+            "updated_at",
         )
-        read_only_fields = fields
+        read_only_fields = (
+            "id",
+            "sentence_count",
+            "answered_at",
+            "updated_at",
+        )
+        validators = []
