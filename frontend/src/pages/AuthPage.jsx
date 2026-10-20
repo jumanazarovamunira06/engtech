@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import { ArrowLeft, LoaderCircle, Mic } from "lucide-react"
 import api from "../services/api"
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 function AuthPage() {
   const { type } = useParams()
   const navigate = useNavigate()
@@ -18,18 +20,64 @@ function AuthPage() {
   })
 
   const [error, setError] = useState("")
+  const [fieldErrors, setFieldErrors] = useState({})
   const [loading, setLoading] = useState(false)
 
   function handleChange(event) {
-    setForm({
-      ...form,
-      [event.target.name]: event.target.value,
-    })
+    const { name, value } = event.target
+    setForm({ ...form, [name]: value })
+
+    if (fieldErrors[name]) {
+      setFieldErrors({ ...fieldErrors, [name]: "" })
+    }
+  }
+
+  function validate() {
+    const errors = {}
+
+    if (isRegister) {
+      if (!form.first_name.trim()) errors.first_name = "Ismni kiriting."
+      if (!form.last_name.trim()) errors.last_name = "Familiyani kiriting."
+    }
+
+    if (!form.username.trim()) {
+      errors.username = "Foydalanuvchi nomini kiriting."
+    }
+
+    if (isRegister) {
+      if (!form.email.trim()) {
+        errors.email = "Emailni kiriting."
+      } else if (!EMAIL_REGEX.test(form.email.trim())) {
+        errors.email = "Email manzilini to‘g‘ri kiriting."
+      }
+    }
+
+    if (!form.password) {
+      errors.password = "Parolni kiriting."
+    }
+
+    if (isRegister) {
+      if (!form.password2) {
+        errors.password2 = "Parolni takrorlang."
+      } else if (form.password !== form.password2) {
+        errors.password2 = "Parollar bir xil emas."
+      }
+    }
+
+    return errors
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setError("")
+
+    const errors = validate()
+    setFieldErrors(errors)
+
+    if (Object.keys(errors).length > 0) {
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -51,9 +99,22 @@ function AuthPage() {
 
       if (data?.detail) {
         setError(data.detail)
-      } else if (data) {
-        const firstError = Object.values(data)[0]
-        setError(Array.isArray(firstError) ? firstError[0] : firstError)
+      } else if (data && typeof data === "object") {
+        const serverErrors = {}
+        const general = []
+
+        Object.entries(data).forEach(([key, value]) => {
+          const message = Array.isArray(value) ? value[0] : value
+
+          if (key in form) {
+            serverErrors[key] = message
+          } else {
+            general.push(message)
+          }
+        })
+
+        setFieldErrors(serverErrors)
+        if (general.length > 0) setError(general[0])
       } else {
         setError("Backend server bilan bog‘lanib bo‘lmadi.")
       }
@@ -97,7 +158,7 @@ function AuthPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
             {isRegister && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input
@@ -105,7 +166,7 @@ function AuthPage() {
                   name="first_name"
                   value={form.first_name}
                   onChange={handleChange}
-                  required
+                  error={fieldErrors.first_name}
                 />
 
                 <Input
@@ -113,7 +174,7 @@ function AuthPage() {
                   name="last_name"
                   value={form.last_name}
                   onChange={handleChange}
-                  required
+                  error={fieldErrors.last_name}
                 />
               </div>
             )}
@@ -123,7 +184,7 @@ function AuthPage() {
               name="username"
               value={form.username}
               onChange={handleChange}
-              required
+              error={fieldErrors.username}
             />
 
             {isRegister && (
@@ -133,7 +194,7 @@ function AuthPage() {
                 type="email"
                 value={form.email}
                 onChange={handleChange}
-                required
+                error={fieldErrors.email}
               />
             )}
 
@@ -143,7 +204,7 @@ function AuthPage() {
               type="password"
               value={form.password}
               onChange={handleChange}
-              required
+              error={fieldErrors.password}
             />
 
             {isRegister && (
@@ -153,7 +214,7 @@ function AuthPage() {
                 type="password"
                 value={form.password2}
                 onChange={handleChange}
-                required
+                error={fieldErrors.password2}
               />
             )}
 
@@ -198,7 +259,7 @@ function AuthPage() {
   )
 }
 
-function Input({ label, ...props }) {
+function Input({ label, error, ...props }) {
   return (
     <label className="block">
       <span className="mb-2 block text-sm font-semibold text-[#364152]">
@@ -207,8 +268,14 @@ function Input({ label, ...props }) {
 
       <input
         {...props}
-        className="w-full rounded-xl border border-[#dfe3ea] bg-white px-4 py-3 text-[#182033] outline-none transition placeholder:text-[#98a2b3] focus:border-[#3457d5] focus:ring-4 focus:ring-[#3457d5]/10"
+        className={`w-full rounded-xl border bg-white px-4 py-3 text-[#182033] outline-none transition placeholder:text-[#98a2b3] focus:ring-4 ${
+          error
+            ? "border-red-400 focus:border-red-500 focus:ring-red-500/10"
+            : "border-[#dfe3ea] focus:border-[#3457d5] focus:ring-[#3457d5]/10"
+        }`}
       />
+
+      {error && <p className="mt-1.5 text-sm text-red-600">{error}</p>}
     </label>
   )
 }

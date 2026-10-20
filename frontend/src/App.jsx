@@ -7,6 +7,7 @@ import {
 } from "react-router-dom"
 import Home from "./pages/Home"
 import AuthPage from "./pages/AuthPage"
+import ContactPage from "./pages/ContactPage"
 import Dashboard from "./pages/Dashboard"
 import Speaking from "./pages/Speaking"
 import Analytics from "./pages/Analytics"
@@ -42,6 +43,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/bootstrap-demo" element={<BootstrapDemo />} />
         <Route path="/auth/:type" element={<AuthPage />} />
+        <Route path="/contact" element={<ContactPage />} />
 
         <Route
           path="/dashboard"
