@@ -124,12 +124,18 @@ function ContactPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="mt-8"
+          style={{ display: "flex", flexDirection: "column", gap: "20px" }}
+        >
           <Field label="Ism" error={fieldErrors.name}>
             <input
               name="name"
               value={form.name}
               onChange={handleChange}
+              style={fullWidth}
               className={inputClass(fieldErrors.name)}
             />
           </Field>
@@ -140,6 +146,7 @@ function ContactPage() {
               type="email"
               value={form.email}
               onChange={handleChange}
+              style={fullWidth}
               className={inputClass(fieldErrors.email)}
             />
           </Field>
@@ -150,13 +157,15 @@ function ContactPage() {
               rows={5}
               value={form.message}
               onChange={handleChange}
+              style={fullWidth}
               className={inputClass(fieldErrors.message)}
             />
           </Field>
 
           <button
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3457d5] px-5 py-3.5 font-semibold text-white transition hover:bg-[#2948bd] disabled:opacity-60"
+            style={fullWidth}
+            className="flex items-center justify-center gap-2 rounded-xl bg-[#3457d5] px-5 py-3.5 font-semibold text-white transition hover:bg-[#2948bd] disabled:opacity-60"
           >
             {loading && <LoaderCircle size={18} className="animate-spin" />}
             Yuborish
@@ -167,8 +176,10 @@ function ContactPage() {
   )
 }
 
+const fullWidth = { display: "block", width: "100%", boxSizing: "border-box" }
+
 function inputClass(error) {
-  return `w-full rounded-xl border bg-white px-4 py-3 text-[#182033] outline-none transition focus:ring-4 ${
+  return `rounded-xl border bg-white px-4 py-3 text-[#182033] outline-none transition focus:ring-4 ${
     error
       ? "border-red-400 focus:border-red-500 focus:ring-red-500/10"
       : "border-[#dfe3ea] focus:border-[#3457d5] focus:ring-[#3457d5]/10"
@@ -177,12 +188,24 @@ function inputClass(error) {
 
 function Field({ label, error, children }) {
   return (
-    <label className="block">
-      <span className="mb-2 block text-sm font-semibold text-[#364152]">
+    <label style={{ display: "block", width: "100%" }}>
+      <span
+        className="mb-2 text-sm font-semibold text-[#364152]"
+        style={{ display: "block" }}
+      >
         {label}
       </span>
+
       {children}
-      {error && <p className="mt-1.5 text-sm text-red-600">{error}</p>}
+
+      {error && (
+        <p
+          className="mt-1.5 text-sm text-red-600"
+          style={{ display: "block", margin: "6px 0 0" }}
+        >
+          {error}
+        </p>
+      )}
     </label>
   )
 }
