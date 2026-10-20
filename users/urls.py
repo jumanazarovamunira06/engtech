@@ -12,6 +12,8 @@ urlpatterns = [
 
     path('api/register/', RegisterView.as_view(), name='register'),
     
+    path("api/contact/", ContactCreateView.as_view(), name="contact"),
+    
     path('api/me/', MyProfileView.as_view(), name='my-profile'),
 
 
