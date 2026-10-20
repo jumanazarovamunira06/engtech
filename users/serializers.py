@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Profile
+from .models import Profile, ContactMessage
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -70,3 +70,30 @@ class RegisterSerializer(serializers.ModelSerializer):
         Profile.objects.create(user=user)
 
         return user
+
+
+class ContactSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(
+        max_length=100,
+        error_messages={
+            "blank": "Ismni kiriting.",
+            "required": "Ismni kiriting.",
+        },
+    )
+    email = serializers.EmailField(
+        error_messages={
+            "blank": "Emailni kiriting.",
+            "required": "Emailni kiriting.",
+            "invalid": "Email manzilini to'g'ri kiriting.",
+        },
+    )
+    message = serializers.CharField(
+        error_messages={
+            "blank": "Xabarni kiriting.",
+            "required": "Xabarni kiriting.",
+        },
+    )
+
+    class Meta:
+        model = ContactMessage
+        fields = ("name", "email", "message")

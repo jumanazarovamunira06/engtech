@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import (ProfileListCreateView, home, RegisterView,MyProfileView,register_page,)
+from .views import (ProfileListCreateView, home, RegisterView,MyProfileView,register_page, ContactCreateView,)
 from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
@@ -20,4 +20,6 @@ urlpatterns = [
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     
     path('register/', register_page, name='register-page'),
+    
+    path("contact/", ContactCreateView.as_view(), name="contact"),
 ]

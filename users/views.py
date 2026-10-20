@@ -65,3 +65,11 @@ class MyProfileView(RetrieveAPIView):
     
     def get_object(self):
         return get_object_or_404(Profile, user=self.request.user)
+    
+from rest_framework import generics, permissions
+from .serializers import ContactSerializer
+
+
+class ContactCreateView(generics.CreateAPIView):
+    serializer_class = ContactSerializer
+    permission_classes = [permissions.AllowAny]
