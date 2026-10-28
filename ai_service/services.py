@@ -32,6 +32,15 @@ def evaluate_placement(transcript):
     )
 
 
+def evaluate_stage_exam(transcript, stage_name):
+    provider = get_provider()
+
+    return provider.evaluate_stage_exam(
+        transcript=transcript,
+        stage_name=stage_name,
+    )
+
+
 def evaluate_lesson_answer(
     transcript,
     question,

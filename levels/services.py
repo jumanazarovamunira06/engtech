@@ -16,6 +16,28 @@ from .models import (
 )
 
 
+# ---------------------------------------------------------------
+# Stage exam natijasini hisoblash sozlamalari
+# ---------------------------------------------------------------
+
+SCORE_FIELDS = (
+    "grammar_score",
+    "fluency_score",
+    "vocabulary_score",
+    "pronunciation_score",
+)
+
+# Pronunciation audio bo'lmagani uchun umumiy ballga kirmaydi
+SCORE_WEIGHTS = {
+    "grammar_score": 0.35,
+    "fluency_score": 0.35,
+    "vocabulary_score": 0.30,
+}
+
+PASS_OVERALL = 80
+PASS_MINIMUM = 65
+
+
 def get_or_create_placement(user):
     assessment, created = (
         PlacementAssessment.objects.get_or_create(
@@ -139,7 +161,7 @@ def complete_placement(
     assessment = PlacementAssessment.objects.get(
         user=user
     )
-    
+
     if (
         assessment.session is not None
         and assessment.session.status == "active"
@@ -274,6 +296,7 @@ def update_lesson_mastery(progress):
 
     return True
 
+
 @transaction.atomic
 def record_question_result(
     progress,
@@ -384,31 +407,67 @@ def start_stage_exam(user, stage):
     )
 
 
-@transaction.atomic
-def complete_stage_exam(attempt, result):
-    overall_score = result["overall_score"]
+def _clean_score(value):
+    try:
+        score = round(float(value))
+    except (TypeError, ValueError):
+        return 0
+
+    return max(0, min(100, score))
+
+
+def calculate_exam_result(result):
+    """
+    AI qaytargan `result` dan ballarni tozalaydi va
+    umumiy ball hamda o'tgan-o'tmaganlikni hisoblaydi.
+    Pronunciation audio bo'lmagani uchun umumiy ballga kirmaydi.
+    """
+    scores = {
+        field: _clean_score(result.get(field))
+        for field in SCORE_FIELDS
+    }
+
+    overall_score = round(
+        sum(
+            scores[field] * weight
+            for field, weight in SCORE_WEIGHTS.items()
+        )
+    )
 
     passed = (
-        overall_score >= 80
-        and result["grammar_score"] >= 65
-        and result["fluency_score"] >= 65
-        and result["vocabulary_score"] >= 65
+        overall_score >= PASS_OVERALL
+        and scores["grammar_score"] >= PASS_MINIMUM
+        and scores["fluency_score"] >= PASS_MINIMUM
+        and scores["vocabulary_score"] >= PASS_MINIMUM
+    )
+
+    return overall_score, scores, passed
+
+
+@transaction.atomic
+def complete_stage_exam(attempt, result):
+    attempt = (
+        StageExamAttempt.objects
+        .select_for_update()
+        .select_related("session", "stage", "user")
+        .get(pk=attempt.pk)
+    )
+
+    if attempt.status == "completed":
+        return attempt
+
+    overall_score, scores, passed = (
+        calculate_exam_result(result)
     )
 
     attempt.overall_score = overall_score
-    attempt.grammar_score = result[
-        "grammar_score"
-    ]
-    attempt.fluency_score = result[
-        "fluency_score"
-    ]
-    attempt.vocabulary_score = result[
-        "vocabulary_score"
-    ]
-    attempt.pronunciation_score = result[
+    attempt.grammar_score = scores["grammar_score"]
+    attempt.fluency_score = scores["fluency_score"]
+    attempt.vocabulary_score = scores["vocabulary_score"]
+    attempt.pronunciation_score = scores[
         "pronunciation_score"
     ]
-    attempt.feedback = result["feedback"]
+    attempt.feedback = result.get("feedback", "")
     attempt.passed = passed
     attempt.status = "completed"
     attempt.completed_at = timezone.now()

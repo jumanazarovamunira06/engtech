@@ -8,7 +8,6 @@ from django.utils import timezone
 
 from django.shortcuts import get_object_or_404
 from django.db.models import Prefetch
-from ai_service.services import evaluate_placement
 
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
@@ -58,12 +57,15 @@ from .services import (
 from ai_service.services import (
     evaluate_lesson_answer,
     evaluate_placement,
+    evaluate_stage_exam,
 )
 
 from chat.models import (
     DailyPractice,
     SpeakingSession,
 )
+
+
 class PlacementStatusAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -80,8 +82,8 @@ class PlacementStatusAPIView(APIView):
             serializer.data,
             status=status.HTTP_200_OK,
         )
-        
-        
+
+
 class StartPlacementAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -121,8 +123,8 @@ class StartPlacementAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-        
-        
+
+
 class CurrentCurriculumAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -180,8 +182,8 @@ class CurrentCurriculumAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-        
-        
+
+
 class LessonDetailAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -236,8 +238,8 @@ class LessonDetailAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-        
-        
+
+
 class PlacementAnswerAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -322,8 +324,8 @@ class PlacementAnswerAPIView(APIView):
                 else status.HTTP_200_OK
             ),
         )
-        
-        
+
+
 class FinishPlacementAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -453,7 +455,7 @@ class FinishPlacementAPIView(APIView):
             SpeakingStage,
             number=stage_number,
             is_active=True,
-)
+        )
 
         assessment = complete_placement(
             user=request.user,
@@ -480,7 +482,8 @@ class FinishPlacementAPIView(APIView):
             ).data,
             status=status.HTTP_200_OK,
         )
-        
+
+
 class LessonAnswerAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -698,8 +701,8 @@ class LessonAnswerAPIView(APIView):
             ).data,
             status=status.HTTP_201_CREATED,
         )
-        
-        
+
+
 class StageExamStatusAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -1038,8 +1041,9 @@ class FinishStageExamAPIView(APIView):
         )
 
         try:
-            result = evaluate_placement(
-                transcript=transcript
+            result = evaluate_stage_exam(
+                transcript=transcript,
+                stage_name=attempt.stage.name,
             )
         except Exception:
             logger.exception(
@@ -1070,8 +1074,8 @@ class FinishStageExamAPIView(APIView):
             ).data,
             status=status.HTTP_200_OK,
         )
-        
-        
+
+
 class StartLessonAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
