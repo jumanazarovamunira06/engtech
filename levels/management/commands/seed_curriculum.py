@@ -4,10 +4,36 @@ from levels.models import (
     Lesson,
     LessonProgress,
     LessonTask,
+    PlacementQuestion,
     SpeakingStage,
     StageExamQuestion,
 )
 from users.models import Profile
+
+
+# (raqam, bosqich raqami, savol, baholash yo‘riqnomasi, minimal gaplar)
+PLACEMENT_QUESTIONS = [
+    (1, 1, "Please introduce yourself. What is your name and where are you from?",
+     "Ismi, yashash joyi va o‘zi haqida kamida 2 ta sodda, to‘liq gap.", 2),
+    (2, 1, "What do you usually do in the morning?",
+     "Kundalik ertalabki ishlarini present simpleda kamida 2 ta gap bilan aytishi.", 2),
+    (3, 2, "What do you enjoy doing in your free time, and why?",
+     "Qiziqishi va sababini kamida 3 ta bog‘langan gap bilan tushuntirishi.", 3),
+    (4, 2, "Tell me about something interesting you did last week.",
+     "Past simple ishlatib, voqeani kamida 4 ta izchil gap bilan aytishi.", 4),
+    (5, 3, "What are your plans for the next year?",
+     "Kelajak rejalari va sabablarini kamida 4 ta to‘liq gap bilan tushuntirishi.", 4),
+    (6, 3, "Describe a difficult problem you faced and explain how you solved it.",
+     "Muammo, harakat va natijani o‘tgan zamonda kamida 5 ta izchil gap bilan tushuntirishi.", 5),
+    (7, 4, "Do you think technology makes life better? Why or why not?",
+     "Aniq fikr, kamida 2 ta sabab va misolni 6 ta yoki undan ko‘p gapda berishi.", 6),
+    (8, 4, "Compare studying online with studying in a classroom.",
+     "Ikki usulning o‘xshash va farqli tomonlari, afzalligi va kamchiligini tushuntirishi.", 6),
+    (9, 5, "Some people believe social media does more harm than good. What is your opinion?",
+     "Pozitsiya, dalillar, misollar va qarshi fikrni kamida 8 ta tuzilgan gapda berishi.", 8),
+    (10, 6, "If you could change one thing in the education system, what would you change and what results would you expect?",
+     "Muammo, taklif, amalga oshirish yo‘li va kutilgan natijani kamida 10 ta aniq, bog‘langan gapda tushuntirishi.", 10),
+]
 
 
 def lesson(
@@ -1141,6 +1167,24 @@ class Command(BaseCommand):
                 )
             )
             stages[number] = stage
+
+        for (
+            number,
+            stage_number,
+            question_text,
+            answer_guidance,
+            minimum_sentences,
+        ) in PLACEMENT_QUESTIONS:
+            PlacementQuestion.objects.update_or_create(
+                number=number,
+                defaults={
+                    "stage": stages[stage_number],
+                    "question_text": question_text,
+                    "answer_guidance": answer_guidance,
+                    "minimum_sentences": minimum_sentences,
+                    "is_active": True,
+                },
+            )
 
         for stage_number, lessons in CURRICULUM.items():
             stage = stages[stage_number]

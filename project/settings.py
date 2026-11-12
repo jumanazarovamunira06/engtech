@@ -12,9 +12,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 from datetime import timedelta
-
-from pathlib import Path
-import os 
+import os
 import dj_database_url
 from dotenv import load_dotenv
 
@@ -30,7 +28,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-+)wsu!9)8xn5(t5(q21(epwvwi#_d_p-2@z-%iw(t88!+z%otg'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "False") == "True"
 
 ALLOWED_HOSTS = [
     "localhost",
@@ -138,7 +136,6 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = "Asia/Tashkent"
-USE_TZ = True
 
 USE_I18N = True
 
@@ -185,8 +182,6 @@ AI_TEMPERATURE = 0.7
 AI_MAX_TOKENS = 500
 
 
-import os
-
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
@@ -194,6 +189,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "https://speakai-engtech.netlify.app",
 ]
 
 
@@ -201,16 +197,8 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 CSRF_TRUSTED_ORIGINS = [
     "https://*.trycloudflare.com",
-]
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOW_ALL_ORIGINS = True
-
-CSRF_TRUSTED_ORIGINS = [
-    "https://*.trycloudflare.com",
     "https://engtech.onrender.com",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://*.trycloudflare.com",
-    "https://engtech.onrender.com",
-    "https://speakai-engtech.netlify.app",  # Masalan: https://speakai-engtech.netlify.app
+    "https://speakai-engtech.netlify.app",
 ]

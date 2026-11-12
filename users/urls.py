@@ -23,5 +23,5 @@ urlpatterns = [
     
     path('register/', register_page, name='register-page'),
     
-    path("contact/", ContactCreateView.as_view(), name="contact"),
+    path("contact/", ContactCreateView.as_view(), name="contact-legacy"),
 ]

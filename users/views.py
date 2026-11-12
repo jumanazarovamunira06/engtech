@@ -36,7 +36,7 @@ def register_page(request):
         if serializer.is_valid():
             serializer.save()
             messages.success(request, "Ro‘yxatdan muvaffaqiyatli o‘tdingiz.")
-            return redirect('login-page')
+            return redirect('home')
 
         return render(
             request,

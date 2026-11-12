@@ -231,3 +231,6 @@ media/
 # Secrets
 .env
 .env.*
+
+# Database backups
+backup.json
