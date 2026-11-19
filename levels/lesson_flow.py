@@ -55,7 +55,7 @@ def get_stage_rows(session, for_update=False):
     ).select_related("task").order_by("task__number")
 
     if for_update:
-        rows = rows.select_for_update()
+        rows = rows.select_for_update(of=("self",))
 
     return list(rows)
 

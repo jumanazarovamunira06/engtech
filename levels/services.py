@@ -447,9 +447,11 @@ def calculate_exam_result(result):
 
 @transaction.atomic
 def complete_stage_exam(attempt, result):
+    # PostgreSQL nullable "session" join'iga FOR UPDATE qo'yishga
+    # ruxsat bermaydi, shuning uchun faqat urinishning o'zi qulflanadi
     attempt = (
         StageExamAttempt.objects
-        .select_for_update()
+        .select_for_update(of=("self",))
         .select_related("session", "stage", "user")
         .get(pk=attempt.pk)
     )
