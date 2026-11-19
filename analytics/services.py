@@ -59,29 +59,37 @@ def get_period_bounds(period, today):
 
 
 def get_practice_totals(user, start, end):
+    # Vaqt sessiyalarning soniyalaridan yig'iladi. DailyAnalytics
+    # har sessiyani butun daqiqaga yaxlitlaydi (39 s -> 0 min),
+    # shuning uchun qisqa sessiyalar yo'qolib ketardi.
     rows = DailyAnalytics.objects.filter(
         user=user,
         date__range=[start, end],
     )
+    sessions = SpeakingSession.objects.filter(
+        user=user,
+        status="completed",
+        duration__gt=0,
+        started_at__date__range=[start, end],
+    )
 
-    totals = {
-        "sessions": 0,
-        "messages": 0,
-        "minutes": 0,
-        "xp": 0,
-        "active_days": 0,
+    seconds = 0
+    speaking_seconds = 0
+    days = set()
+
+    for session in sessions:
+        seconds += session.duration
+        speaking_seconds += session.speaking_duration
+        days.add(timezone.localtime(session.started_at).date())
+
+    return {
+        "sessions": len(sessions),
+        "messages": sum(row.total_messages for row in rows),
+        "minutes": round(seconds / 60),
+        "speaking_minutes": round(speaking_seconds / 60),
+        "xp": sum(row.xp_earned for row in rows),
+        "active_days": len(days),
     }
-
-    for row in rows:
-        totals["sessions"] += row.total_sessions
-        totals["messages"] += row.total_messages
-        totals["minutes"] += row.minutes_practiced
-        totals["xp"] += row.xp_earned
-
-        if row.total_sessions > 0:
-            totals["active_days"] += 1
-
-    return totals
 
 
 def get_practice_status(current, previous):
@@ -119,16 +127,24 @@ def get_average_scores(feedbacks):
     if not feedbacks:
         return None
 
-    return {
-        skill: round(
-            sum(
-                getattr(feedback, f"{skill}_score")
-                for feedback in feedbacks
-            )
-            / len(feedbacks)
+    scores = {}
+
+    for skill in SKILLS:
+        values = [
+            getattr(feedback, f"{skill}_score")
+            for feedback in feedbacks
+        ]
+
+        # Talaffuz faqat audio bo'lganda baholanadi; 0 lar
+        # "baholanmagan" degani, o'rtachaga qo'shilmaydi
+        if skill == "pronunciation":
+            values = [value for value in values if value > 0]
+
+        scores[skill] = (
+            round(sum(values) / len(values)) if values else None
         )
-        for skill in SKILLS
-    }
+
+    return scores
 
 
 def get_mistakes(feedback):
@@ -350,7 +366,10 @@ def build_analysis(user, period, today=None):
     weakest_skill = None
 
     if scores is not None:
-        weakest_skill = min(scores, key=scores.get)
+        weakest_skill = min(
+            (skill for skill in scores if scores[skill] is not None),
+            key=scores.get,
+        )
 
     retried, improved = get_lesson_retries(
         user,
@@ -444,9 +463,20 @@ def build_usage(user, period):
             "sessions": item["sessions"],
         }
 
+    # O'tgan davrning xuddi shuncha kuni bilan solishtirish
+    period_start, previous_start, previous_end = get_period_bounds(
+        period, today
+    )
+
     return {
         "start": start,
         "end": end,
+        "summary": {
+            "current": get_practice_totals(user, period_start, today),
+            "previous": get_practice_totals(
+                user, previous_start, previous_end
+            ),
+        },
         "days": [
             {"date": day, **to_minutes(item)}
             for day, item in days.items()

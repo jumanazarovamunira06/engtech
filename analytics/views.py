@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from levels.models import LessonProgress
 from users.models import Profile
 
 from .models import (
@@ -22,6 +23,7 @@ from .services import (
     PERIODS,
     build_analysis,
     build_usage,
+    get_practice_totals,
 )
 
 
@@ -202,6 +204,32 @@ class DashboardAPIView(APIView):
             else profile.current_stage
         )
 
+        # Daqiqalar sessiya soniyalaridan qayta hisoblanadi
+        # (qisqa sessiyalar 0 bo'lib qolmasligi uchun)
+        daily_data = DailyAnalyticsSerializer(daily).data
+        weekly_data = WeeklyAnalyticsSerializer(weekly).data
+        monthly_data = MonthlyAnalyticsSerializer(monthly).data
+
+        for data, start in (
+            (daily_data, today),
+            (weekly_data, week_start),
+            (monthly_data, today.replace(day=1)),
+        ):
+            data["minutes_practiced"] = get_practice_totals(
+                request.user, start, today
+            )["minutes"]
+
+        for item in last_7_days:
+            item["minutes"] = get_practice_totals(
+                request.user, item["date"], item["date"]
+            )["minutes"]
+
+        lessons = LessonProgress.objects.filter(
+            user=request.user,
+            lesson__stage=profile.stage,
+            lesson__is_active=True,
+        )
+
         return Response(
             {
                 "profile": {
@@ -215,22 +243,14 @@ class DashboardAPIView(APIView):
                     "daily_goal_minutes": (
                         profile.daily_goal_minutes
                     ),
+                    "lessons_total": lessons.count(),
+                    "lessons_mastered": lessons.filter(
+                        status="mastered"
+                    ).count(),
                 },
-                "daily": (
-                    DailyAnalyticsSerializer(
-                        daily
-                    ).data
-                ),
-                "weekly": (
-                    WeeklyAnalyticsSerializer(
-                        weekly
-                    ).data
-                ),
-                "monthly": (
-                    MonthlyAnalyticsSerializer(
-                        monthly
-                    ).data
-                ),
+                "daily": daily_data,
+                "weekly": weekly_data,
+                "monthly": monthly_data,
                 "last_7_days": last_7_days,
             }
         )
