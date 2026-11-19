@@ -13,6 +13,7 @@ from .views import (
     DailyPracticeHistoryDetailAPIView,
     DailyPracticeHistoryListAPIView,   
     RetrySessionFeedbackAPIView,
+    SessionProgressAPIView,
 )
 
 
@@ -39,6 +40,12 @@ urlpatterns = [
         "api/sessions/<int:pk>/finish/",
         FinishSpeakingSessionAPIView.as_view(),
         name="finish-session",
+    ),
+
+    path(
+        "api/sessions/<int:pk>/progress/",
+        SessionProgressAPIView.as_view(),
+        name="session-progress",
     ),
     
     path(

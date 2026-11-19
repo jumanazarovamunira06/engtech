@@ -189,6 +189,61 @@ class MessageListCreateAPIView(
         )
 
 
+def add_session_time(session, seconds, speaking_seconds, wall_duration):
+    # Vaqt qismlab keladi (har 15 s va sahifa yopilganda).
+    # Jami vaqt sessiya ochiq turgan vaqtdan oshmaydi.
+    try:
+        seconds = max(0, int(seconds or 0))
+        speaking_seconds = max(0, int(speaking_seconds or 0))
+    except (TypeError, ValueError):
+        return
+
+    session.duration = min(
+        session.duration + seconds,
+        wall_duration,
+    )
+    session.speaking_duration = min(
+        session.speaking_duration + speaking_seconds,
+        session.duration,
+    )
+
+
+class SessionProgressAPIView(APIView):
+    """Faol suhbat vaqtini yakunlamasdan saqlaydi. Foydalanuvchi
+    "Yakunlash"siz chiqib ketsa ham vaqt yo'qolmaydi."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            session = get_object_or_404(
+                SpeakingSession.objects.select_for_update(),
+                pk=pk,
+                user=request.user,
+                status="active",
+            )
+            wall_duration = int(
+                (timezone.now() - session.started_at).total_seconds()
+            )
+
+            add_session_time(
+                session,
+                request.data.get("duration_seconds"),
+                request.data.get("speaking_seconds"),
+                wall_duration,
+            )
+            session.save(
+                update_fields=["duration", "speaking_duration"]
+            )
+
+        return Response(
+            {
+                "duration": session.duration,
+                "speaking_duration": session.speaking_duration,
+            }
+        )
+
+
 class FinishSpeakingSessionAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -290,26 +345,15 @@ class FinishSpeakingSessionAPIView(APIView):
                         ),
                     )
 
-                # Frontend yuborgan faol vaqt sessiyaning
-                # umumiy ochiq vaqtidan oshib ketmaydi.
-                session.duration = min(
+                # Frontend oxirgi saqlashdan keyingi vaqtni
+                # yuboradi; u oldin saqlanganiga qo'shiladi
+                add_session_time(
+                    session,
                     reported_duration,
+                    request.data.get("speaking_seconds"),
                     wall_duration,
                 )
 
-            # O'quvchining real gapirgan vaqti (frontend ovozni
-            # aniqlab hisoblaydi) va javoblari soni
-            try:
-                speaking_seconds = int(
-                    request.data.get("speaking_seconds") or 0
-                )
-            except (TypeError, ValueError):
-                speaking_seconds = 0
-
-            session.speaking_duration = max(
-                0,
-                min(speaking_seconds, session.duration),
-            )
             session.turn_count = (
                 Message.objects.filter(
                     session=session,

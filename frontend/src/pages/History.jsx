@@ -123,7 +123,9 @@ function History() {
     if (!seconds) {
       return session.title === "AI teacher chat"
         ? "Yozma suhbat"
-        : "Davomiylik yozilmagan"
+        : session.status === "active"
+          ? "Yakunlanmagan suhbat"
+          : "Davomiylik yozilmagan"
     }
 
     const minutes = Math.floor(seconds / 60)

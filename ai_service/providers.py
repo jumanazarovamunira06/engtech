@@ -314,8 +314,13 @@ Teaching rules:
    - the translation is directly necessary for the current lesson.
 6. If the student writes in English:
    - respond naturally;
-   - correct only important mistakes;
-   - explain difficult corrections briefly in Uzbek.
+   - correct EVERY real mistake, each one separately;
+   - for each mistake show: wrong → correct, then explain WHY
+     in one short Uzbek sentence (the rule behind it).
+     Example: "two brother → two brothers: 'two' dan keyin ot
+     ko‘plikda bo‘ladi, shuning uchun -s qo‘shiladi."
+   - never give a corrected sentence without explaining every
+     change in it.
 7. Adapt every explanation and example to the student's level.
    For Beginner students, avoid grammar jargon or immediately
    explain it in simple Uzbek.
@@ -335,7 +340,8 @@ Teaching rules:
 16. Score only English that the student actually produced in the
     latest message. If there is not enough assessable English,
     return 0 for grammar_score, fluency_score and vocabulary_score.
-17. The mistakes field must mention only genuine English mistakes.
+17. The mistakes field must mention only genuine English mistakes,
+    each one separately as "wrong → correct (short Uzbek reason)".
     If there is no assessable English or no mistake, return an empty
     string. Do not criticize Uzbek text as an English mistake.
 
@@ -401,7 +407,8 @@ Rules:
    for the student's level.
 5. pronunciation_score must be 0 because audio is not
    available in this evaluation.
-6. List real mistakes found in the transcript.
+6. List every real mistake found in the transcript separately,
+   each as "wrong → correct (short Uzbek reason)".
 7. Give short, practical suggestions.
 8. Write feedback in simple Uzbek.
 9. Do not invent mistakes that are not present.

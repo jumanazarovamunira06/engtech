@@ -66,9 +66,9 @@ def get_practice_totals(user, start, end):
         user=user,
         date__range=[start, end],
     )
+    # Yakunlanmagan, lekin vaqti saqlangan sessiyalar ham kiradi
     sessions = SpeakingSession.objects.filter(
         user=user,
-        status="completed",
         duration__gt=0,
         started_at__date__range=[start, end],
     )
@@ -445,7 +445,7 @@ def build_usage(user, period):
 
     sessions = SpeakingSession.objects.filter(
         user=user,
-        status="completed",
+        duration__gt=0,
         started_at__date__range=[start, end],
     )
 

@@ -1,4 +1,7 @@
+from datetime import timedelta
 from unittest.mock import patch
+
+from django.utils import timezone
 
 from django.apps import apps
 from django.contrib.auth.models import User
@@ -445,6 +448,37 @@ class CompatibilityTests(TestCase):
         )
         self.assertEqual(finished.status_code, 200)
         self.assertNotIn("lesson_result", finished.data)
+
+    def test_time_saved_without_finish(self):
+        session = SpeakingSession.objects.create(
+            user=self.user, title="Aeroportda"
+        )
+        # Sessiya 5 daqiqa oldin boshlangan
+        SpeakingSession.objects.filter(pk=session.pk).update(
+            started_at=timezone.now() - timedelta(minutes=5)
+        )
+        url = f"/chat/api/sessions/{session.pk}/progress/"
+
+        self.client.post(url, {"duration_seconds": 15, "speaking_seconds": 6}, format="json")
+        data = self.client.post(
+            url, {"duration_seconds": 15, "speaking_seconds": 4}, format="json"
+        ).data
+        self.assertEqual(data, {"duration": 30, "speaking_duration": 10})
+
+        # Ochiq turgan vaqtdan oshmaydi
+        data = self.client.post(url, {"duration_seconds": 9999}, format="json").data
+        self.assertLessEqual(data["duration"], 301)
+
+        # Yakunlashda oldin saqlangan vaqt yo'qolmaydi
+        Message.objects.create(session=session, sender="user", content="Hi")
+        self.client.post(
+            f"/chat/api/sessions/{session.pk}/finish/",
+            {"duration_seconds": 0, "speaking_seconds": 0},
+            format="json",
+        )
+        session.refresh_from_db()
+        self.assertGreaterEqual(session.duration, 30)
+        self.assertEqual(session.status, "completed")
 
     def test_analytics_still_work(self):
         for url in (

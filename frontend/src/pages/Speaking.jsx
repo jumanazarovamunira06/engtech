@@ -108,6 +108,9 @@ function Speaking() {
   const lessonStateRef = useRef(null)
   const activeSecondsRef = useRef(0)
   const voicedSampleCountRef = useRef(0)
+  // Serverga allaqachon saqlangan vaqt (qolgani keyingi safar yuboriladi)
+  const sentSecondsRef = useRef(0)
+  const sentSpeakingRef = useRef(0)
 
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState("idle")
@@ -185,7 +188,13 @@ function Speaking() {
   }, [mode])
 
   useEffect(() => {
+    // "Yakunlash"siz chiqib ketilsa ham vaqt saqlanadi
+    const handlePageHide = () => saveProgress({ keepalive: true })
+    window.addEventListener("pagehide", handlePageHide)
+
     return () => {
+      window.removeEventListener("pagehide", handlePageHide)
+      saveProgress({ keepalive: true })
       intentionalCloseRef.current = true
       closeLiveConnection()
     }
@@ -211,6 +220,8 @@ function Speaking() {
       capturedSampleCountRef.current = 0
       activeSecondsRef.current = 0
       voicedSampleCountRef.current = 0
+      sentSecondsRef.current = 0
+      sentSpeakingRef.current = 0
       setElapsedSeconds(0)
     }
     questionsRef.current = []
@@ -916,7 +927,57 @@ function Speaking() {
     timerRef.current = window.setInterval(() => {
       activeSecondsRef.current += 1
       setElapsedSeconds(activeSecondsRef.current)
+
+      if (activeSecondsRef.current % 15 === 0) {
+        saveProgress()
+      }
     }, 1000)
+  }
+
+  // Oxirgi saqlashdan keyingi vaqtni oladi va "yuborildi" deb belgilaydi
+  function takeUnsentTime() {
+    const speaking = Math.floor(
+      voicedSampleCountRef.current / LIVE_SAMPLE_RATE
+    )
+    const unsent = {
+      duration_seconds:
+        activeSecondsRef.current - sentSecondsRef.current,
+      speaking_seconds: speaking - sentSpeakingRef.current,
+    }
+
+    sentSecondsRef.current = activeSecondsRef.current
+    sentSpeakingRef.current = speaking
+    return unsent
+  }
+
+  function saveProgress({ keepalive = false } = {}) {
+    if (!sessionIdRef.current) return
+
+    const unsent = takeUnsentTime()
+    if (unsent.duration_seconds <= 0) return
+
+    const url = `/chat/api/sessions/${sessionIdRef.current}/progress/`
+
+    // Sahifa yopilayotganda oddiy so'rov uzilib qoladi,
+    // keepalive bilan brauzer uni oxirigacha yuboradi
+    if (keepalive) {
+      fetch(`${import.meta.env.VITE_API_BASE_URL || ""}${url}`, {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+        },
+        body: JSON.stringify(unsent),
+      }).catch(() => {})
+      return
+    }
+
+    api.post(url, unsent).catch(() => {
+      // Saqlanmadi: keyingi safar qayta yuboriladi
+      sentSecondsRef.current -= unsent.duration_seconds
+      sentSpeakingRef.current -= unsent.speaking_seconds
+    })
   }
 
   function stopElapsedTimer() {
@@ -1056,18 +1117,10 @@ function Speaking() {
           `/levels/api/stage-exam/${assessmentAttemptIdRef.current}/finish/`
         )
       } else {
+        // Faqat hali saqlanmagan qismi yuboriladi
         response = await api.post(
           `/chat/api/sessions/${sessionIdRef.current}/finish/`,
-          {
-            duration_seconds: Math.max(
-              1,
-              activeSecondsRef.current
-            ),
-            speaking_seconds: Math.round(
-              voicedSampleCountRef.current /
-                LIVE_SAMPLE_RATE
-            ),
-          }
+          takeUnsentTime()
         )
       }
 
