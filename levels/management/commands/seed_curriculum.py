@@ -1041,10 +1041,10 @@ CURRICULUM = {
 
 
 def task_data(item, level_number):
-    min_guided_turns = min(2 + level_number // 2, 4)
-    min_roleplay_turns = min(2 + level_number // 2, 4)
-    min_free_turns = 1
-
+    # Dars tartibi: explanation -> guided_practice -> correction
+    # -> free_speaking -> final_check. 4-raqamli roleplay vazifasi
+    # eski sessiyalar tarixi uchun nofaol holda qoldiriladi.
+    # Bosqichlar boshqaruvi: levels/lesson_flow.py
     phrase_text = ", ".join(item["key_phrases"])
 
     return [
@@ -1056,38 +1056,35 @@ def task_data(item, level_number):
                 "Learn the most useful language for today’s situation."
             ),
             "coach_guidance": (
-                f"Teach the grammar focus '{item['grammar_focus']}' "
-                f"and introduce these phrases gradually: {phrase_text}. "
-                "First give the student one short diagnostic chance. "
-                "If they already demonstrate the target language, do not "
-                "reteach or make them repeat memorized sentences. Use simple "
-                "Uzbek whenever the student needs an explanation."
+                f"Explain the grammar focus '{item['grammar_focus']}' "
+                f"using these phrases: {phrase_text}."
             ),
             "success_criteria": (
                 "The student understands the target meaning and responds "
                 "appropriately to a short comprehension check."
             ),
             "minimum_turns": 1,
+            "is_required": True,
+            "is_active": True,
         },
         {
             "number": 2,
             "task_type": "guided_practice",
             "title": "Build useful responses",
             "instruction": (
-                "Build several personal responses with teacher support."
+                "Build personal responses with teacher support."
             ),
             "coach_guidance": (
-                "Guide the student one idea at a time. Accept natural "
-                "alternatives and adapt follow-ups to the student’s answer. "
-                "A single rich independent response may demonstrate several "
-                "parts of the objective; do not split it into unnecessary "
-                "questions."
+                "Give one or two short practice prompts that use the "
+                "target language."
             ),
             "success_criteria": (
                 f"The student produces relevant connected language that "
                 f"supports this objective: {item['objective']}"
             ),
-            "minimum_turns": min_guided_turns,
+            "minimum_turns": 1,
+            "is_required": False,
+            "is_active": True,
         },
         {
             "number": 3,
@@ -1097,47 +1094,60 @@ def task_data(item, level_number):
                 "Notice and improve important speaking mistakes."
             ),
             "coach_guidance": (
-                "Correct only meaningful errors and ask for an independent "
-                "retry. If there is no important error, acknowledge that this "
-                "step is already demonstrated and move on immediately. Never "
-                "invent an error or force a cosmetic rephrasing."
+                "Explain only real, important mistakes: why it is wrong "
+                "and the correct version."
             ),
             "success_criteria": (
-                "The student independently produces accurate target language, "
-                "or clearly improves a real error after feedback."
+                "The student clearly improves a real error after feedback."
             ),
-            "minimum_turns": 2,
+            "minimum_turns": 1,
+            "is_required": False,
+            "is_active": True,
         },
         {
             "number": 4,
             "task_type": "roleplay",
             "title": "Use English in a real situation",
             "instruction": item["roleplay_scenario"],
-            "coach_guidance": (
-                f"Run this adaptive role-play: {item['roleplay_scenario']} "
-                "React naturally, do not follow a fixed script, and help in "
-                "Uzbek when explicitly requested. End the role-play as soon "
-                "as the practical goal has been demonstrated; do not extend "
-                "it with unrelated questions."
-            ),
-            "success_criteria": (
-                "The student responds independently, maintains the situation "
-                "and achieves the practical communication goal."
-            ),
-            "minimum_turns": min_roleplay_turns,
+            "coach_guidance": "",
+            "success_criteria": "",
+            "minimum_turns": 1,
+            "is_required": False,
+            "is_active": False,
         },
         {
             "number": 5,
             "task_type": "free_speaking",
-            "title": "Demonstrate the skill independently",
+            "title": "Speak freely on the topic",
             "instruction": item["final_task"],
             "coach_guidance": (
-                "Let the student speak without interruption. Ask at most one "
-                "follow-up only when important evidence is missing, then give "
-                "concise feedback and clearly say that the lesson can finish."
+                f"Ask an open question about: {item['final_task']} "
+                "Use follow-up questions so the student applies the rule."
             ),
             "success_criteria": item["objective"],
-            "minimum_turns": min_free_turns,
+            "minimum_turns": 2,
+            "is_required": True,
+            "is_active": True,
+        },
+        {
+            "number": 6,
+            "task_type": "final_check",
+            "title": "Final knowledge check",
+            "instruction": (
+                "Answer new questions independently to show what you "
+                "learned."
+            ),
+            "coach_guidance": (
+                "Ask new questions or situations that test the lesson "
+                "rule. No hints, no corrections."
+            ),
+            "success_criteria": (
+                "The student independently and correctly uses the lesson "
+                f"language in new situations: {item['objective']}"
+            ),
+            "minimum_turns": 2,
+            "is_required": True,
+            "is_active": True,
         },
     ]
 
@@ -1239,8 +1249,8 @@ class Command(BaseCommand):
                             "minimum_turns": (
                                 task["minimum_turns"]
                             ),
-                            "is_required": True,
-                            "is_active": True,
+                            "is_required": task["is_required"],
+                            "is_active": task["is_active"],
                         },
                     )
 

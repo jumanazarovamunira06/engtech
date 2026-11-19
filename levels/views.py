@@ -53,6 +53,11 @@ from .services import (
     start_stage_exam,
     build_lesson_coach_instruction,
 )
+from .lesson_flow import (
+    apply_stage_signal,
+    is_staged_session,
+    start_flow,
+)
 
 from ai_service.services import (
     evaluate_lesson_answer,
@@ -1188,10 +1193,13 @@ class StartLessonAPIView(APIView):
             )
         )
 
+        lesson_state = start_flow(session)
+
         return Response(
             {
                 "session": session.id,
                 "session_created": session_created,
+                "lesson_state": lesson_state,
                 "lesson": LessonSerializer(
                     lesson
                 ).data,
@@ -1210,4 +1218,34 @@ class StartLessonAPIView(APIView):
                 if session_created
                 else status.HTTP_200_OK
             ),
+        )
+
+
+class LessonStageAPIView(APIView):
+    """AI ustoz `update_lesson_stage` tool signalini shu yerga
+    yuboradi. Backend uni tekshirib qabul yoki rad etadi."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        session = get_object_or_404(
+            SpeakingSession.objects.select_related("lesson"),
+            pk=pk,
+            user=request.user,
+            status="active",
+            lesson__isnull=False,
+        )
+
+        if not is_staged_session(session):
+            return Response(
+                {"detail": "Bu dars sessiyasi bosqichli emas."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            apply_stage_signal(
+                session,
+                stage=str(request.data.get("stage", "")),
+                status=str(request.data.get("status", "")),
+            )
         )

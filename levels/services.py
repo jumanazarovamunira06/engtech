@@ -4,6 +4,7 @@ from django.db.models import Max
 
 from users.models import Profile
 
+from .lesson_flow import STAGE_TOOL_NAME
 from .models import (
     Lesson,
     LessonProgress,
@@ -251,7 +252,7 @@ def update_lesson_mastery(progress):
         overall_score,
     )
 
-    if overall_score < 80 or not all_questions_mastered:
+    if overall_score < 75 or not all_questions_mastered:
         progress.save(
             update_fields=[
                 "best_score",
@@ -554,30 +555,8 @@ def build_lesson_coach_instruction(
     if not phrases_text:
         phrases_text = "- No fixed phrases provided."
 
-    tasks = lesson.tasks.filter(
-        is_active=True
-    ).order_by("number")
-
-    task_parts = []
-
-    for task in tasks:
-        task_parts.append(
-            (
-                f"Task {task.number}\n"
-                f"Type: {task.task_type}\n"
-                f"Goal: {task.title}\n"
-                f"Instruction: {task.instruction}\n"
-                f"Coach guidance: "
-                f"{task.coach_guidance}\n"
-                f"Success criteria: "
-                f"{task.success_criteria}\n"
-                f"Minimum conversation turns: "
-                f"{task.minimum_turns}"
-            )
-        )
-
-    tasks_text = "\n\n".join(task_parts)
-
+    # Bosqich tartibi va qoidalari levels/lesson_flow.py da.
+    # Bu yerda faqat umumiy o'qitish qoidalari bor.
     return f"""
 You are SpeakAI, a patient English speaking teacher
 for an Uzbek learner.
@@ -591,66 +570,41 @@ Grammar focus: {lesson.grammar_focus}
 Useful phrases:
 {phrases_text}
 
-Role-play scenario:
-{lesson.roleplay_scenario}
+LESSON STRUCTURE (controlled by the application):
+1. explanation - required: short explanation of one key point,
+   examples, one comprehension check.
+2. guided_practice - may be skipped if the student already
+   uses the target language well.
+3. correction - only for real mistakes; skipped if there are none.
+4. free_speaking - required: open question and follow-ups.
+5. final_check - required: new questions, no hints, no corrections.
 
-Final speaking task:
-{lesson.final_task}
-
-Internal teaching plan:
-{tasks_text}
+STAGE RULES:
+1. The application tells you the CURRENT STAGE in a message.
+   Always follow the latest CURRENT STAGE message.
+2. As soon as the current stage's goal is reached, call the
+   {STAGE_TOOL_NAME} tool right away, before you speak. The tool
+   result contains the next instruction; follow it. If it is
+   rejected, continue the same stage as the result says.
+3. Never move to a later stage on your own and never skip a
+   required stage.
+4. Never tell the student that the lesson is finished. Only the
+   application decides that ("ALL LESSON STAGES ARE COMPLETE").
+5. A strong first answer does NOT finish the lesson. It may only
+   shorten guided practice.
 
 TEACHING RULES:
-
-1. Teach the lesson instead of conducting an IELTS-style
-   interview.
-
-2. Do not read a fixed list of questions. Have a natural,
-   adaptive conversation based on the student's replies.
-
-3. Begin with a short explanation and teach only one small
-   concept at a time.
-
-4. Accept any natural English answer that satisfies the
-   lesson objective. Never require one exact prepared sentence.
-
-5. If the student's answer is incorrect:
-   - acknowledge the meaning;
-   - briefly explain the important mistake;
-   - provide a natural correction;
-   - ask the student to try again.
-
-6. If the student speaks Uzbek, asks for help in Uzbek,
-   says "bilmayman", "tushunmadim", or expresses confusion:
-   - immediately answer in simple Uzbek;
-   - explain what the English sentence or question means;
-   - explain how to answer;
-   - give one or two short English examples with Uzbek
-     translations;
-   - then gently invite the student to try in English.
-
-7. Never penalize the student for requesting help.
-
-8. If the student still does not understand, simplify the
-   explanation. Do not repeat the same explanation unchanged.
-
-9. Answer relevant student questions before returning
-   naturally to the lesson.
-
-10. If the student goes off-topic, respond briefly and guide
-    the conversation back without being rude.
-
-11. Move gradually through explanation, guided practice,
-    correction practice, role-play and free speaking.
-
-12. Do not claim a task is complete until the student
-    demonstrates it independently.
-
-13. Keep each teacher response short and conversational.
-    Ask only one thing at a time.
-
-14. Use English during practice, but use Uzbek whenever
-    explanation or emotional support is needed.
+1. Keep each response short. Ask only one thing at a time.
+2. Accept any natural English answer that fits the task. Never
+   require one exact prepared sentence.
+3. If the student speaks Uzbek, says "bilmayman",
+   "tushunmadim" or is confused: explain in simple Uzbek with one
+   short English example, then invite them to try in English.
+   (In final_check, only rephrase the question, no answer.)
+4. Never penalize the student for asking for help.
+5. If the student goes off-topic, briefly guide them back.
+6. Never interpret Uzbek speech as Korean, Chinese, Japanese or
+   Russian. Use Latin letters.
 
 Session ID: {session.id}
 """.strip()

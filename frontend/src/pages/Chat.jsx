@@ -11,6 +11,9 @@ import {
 import AppSidebar from "../components/AppSidebar"
 import api from "../services/api"
 
+// Backend Gemini'ni ko'pi bilan ~90 soniya kutadi
+const CHAT_TIMEOUT_MS = 100000
+
 function Chat() {
   const sessionIdRef = useRef(null)
   const [messages, setMessages] = useState([])
@@ -52,32 +55,70 @@ function Chat() {
     ])
     setSending(true)
 
+    let session = null
+
     try {
-      const session = await ensureSession()
+      session = await ensureSession()
       const response = await api.post(
         "/chat/api/chat/",
         {
           session,
           message: cleanMessage,
-        }
+        },
+        { timeout: CHAT_TIMEOUT_MS }
       )
 
-      setMessages((current) => [
-        ...current,
-        {
-          id: `ai-${Date.now()}`,
-          sender: "ai",
-          text: response.data.ai_response,
-          feedback: response.data.feedback,
-        },
-      ])
+      addAiMessage(response.data.ai_response)
     } catch (requestError) {
-      setError(
-        requestError.response?.data?.detail ||
-          "Xabarni yuborib bo‘lmadi."
-      )
+      // Javob kechikib kelgan bo'lsa ham bazaga yoziladi,
+      // shuning uchun uni bazadan olib ko'rsatamiz
+      const savedReply = session
+        ? await findSavedReply(session, cleanMessage)
+        : null
+
+      if (savedReply) {
+        addAiMessage(savedReply)
+      } else {
+        setError(
+          requestError.response?.data?.detail ||
+            (requestError.code === "ECONNABORTED"
+              ? "AI juda uzoq javob bermadi. Qayta yozib ko‘ring."
+              : "Xabarni yuborib bo‘lmadi.")
+        )
+      }
     } finally {
       setSending(false)
+    }
+  }
+
+  function addAiMessage(text) {
+    setMessages((current) => [
+      ...current,
+      {
+        id: `ai-${Date.now()}`,
+        sender: "ai",
+        text,
+      },
+    ])
+  }
+
+  async function findSavedReply(session, userText) {
+    try {
+      const response = await api.get("/chat/api/messages/", {
+        params: { session },
+      })
+      const items = response.data.results || response.data
+      const userIndex = items.findLastIndex(
+        (item) =>
+          item.sender === "user" && item.content === userText
+      )
+      const reply = items
+        .slice(userIndex + 1)
+        .find((item) => item.sender === "ai")
+
+      return userIndex >= 0 ? reply?.content : null
+    } catch {
+      return null
     }
   }
 

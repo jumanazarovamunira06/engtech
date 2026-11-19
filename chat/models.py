@@ -91,7 +91,17 @@ class SpeakingSession(models.Model):
 
     duration = models.PositiveIntegerField(
         default=0,
-        help_text="Session duration in seconds"
+        help_text="Active session duration in seconds (pauses excluded)"
+    )
+
+    speaking_duration = models.PositiveIntegerField(
+        default=0,
+        help_text="Seconds the student was actually speaking"
+    )
+
+    turn_count = models.PositiveIntegerField(
+        default=0,
+        help_text="Number of student answers"
     )
 
     status = models.CharField(
@@ -157,6 +167,10 @@ class SessionFeedback(models.Model):
     mistakes = models.TextField(max_length=255)
     suggestions = models.TextField()
     feedback = models.TextField()
+
+    # Darsning bosqichli baholash tafsilotlari (understanding,
+    # application, kuchli tomonlar, qayta o'rganish kerak qoidalar...)
+    details = models.JSONField(default=dict, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -11,6 +11,21 @@ import {
   Target,
 } from "lucide-react"
 
+const HOW_IT_WORKS = [
+  [
+    "Darajangizni aniqlang",
+    "Qisqa ovozli test darajangizni aniqlaydi va mos darslarni ochadi.",
+  ],
+  [
+    "AI ustoz bilan gapiring",
+    "Har bir dars tushuntirish, mashq va erkin suhbatdan iborat.",
+  ],
+  [
+    "Natijani kuzating",
+    "Xatolaringiz tushuntiriladi, rivojlanishingiz grafiklarda ko‘rinadi.",
+  ],
+]
+
 const features = [
   {
     icon: MessageCircle,
@@ -302,6 +317,36 @@ function Home() {
                   </article>
                 )
               })}
+            </div>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="bg-white">
+          <div className="mx-auto max-w-7xl px-5 py-20 md:px-8">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#3457d5]">
+              Qanday ishlaydi
+            </p>
+            <h2 className="mt-4 max-w-2xl text-4xl font-bold tracking-[-0.035em] text-[#182033]">
+              Uch qadamda gapirishni boshlang.
+            </h2>
+
+            <div className="mt-12 grid gap-5 md:grid-cols-3">
+              {HOW_IT_WORKS.map(([title, text], index) => (
+                <article
+                  key={title}
+                  className="rounded-3xl border border-[#e2e5eb] bg-[#fafbfc] p-7"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#3457d5] font-bold text-white">
+                    {index + 1}
+                  </span>
+                  <h3 className="mt-5 text-xl font-bold text-[#182033]">
+                    {title}
+                  </h3>
+                  <p className="mt-3 leading-7 text-[#667085]">
+                    {text}
+                  </p>
+                </article>
+              ))}
             </div>
           </div>
         </section>

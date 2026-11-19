@@ -102,7 +102,7 @@ function AppSidebar({ active }) {
           <div className="rounded-xl bg-[#fff8eb] p-4">
             <p className="flex items-center gap-2 text-sm font-bold text-[#d97806]">
               <Flame size={17} />
-              Katta-kichik davom eting!
+              Kichik qadamlar bilan davom eting!
             </p>
             <p className="mt-1 text-xs leading-5 text-[#8a6b3d]">
               Har kuni ozgina mashq — katta natijalar kaliti.

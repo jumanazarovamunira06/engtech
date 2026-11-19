@@ -69,8 +69,11 @@ class LessonTask(models.Model):
         ("explanation", "Explanation"),
         ("guided_practice", "Guided practice"),
         ("correction", "Correction practice"),
+        # Eski darslar tarixi uchun qoldirilgan, yangi darslarda
+        # roleplay alohida bo'lim (roleplay ilovasi).
         ("roleplay", "Role-play"),
         ("free_speaking", "Free speaking"),
+        ("final_check", "Final knowledge check"),
     ]
 
     lesson = models.ForeignKey(
@@ -152,9 +155,12 @@ class LessonTask(models.Model):
         
 class LessonTaskProgress(models.Model):
     STATUS_CHOICES = [
-        ("not_started", "Not started"),
+        ("pending", "Pending"),
         ("in_progress", "In progress"),
         ("completed", "Completed"),
+        ("skipped", "Skipped"),
+        # Eski sessiyalar tarixi uchun
+        ("not_started", "Not started"),
         ("needs_retry", "Needs retry"),
     ]
 
@@ -173,7 +179,7 @@ class LessonTaskProgress(models.Model):
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default="not_started",
+        default="pending",
     )
 
     turn_count = models.PositiveIntegerField(

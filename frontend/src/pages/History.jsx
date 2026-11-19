@@ -12,6 +12,10 @@ import { Link } from "react-router-dom"
 
 import api from "../services/api"
 
+const MONTHS = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
+]
 
 function History() {
   const [sessions, setSessions] = useState([])
@@ -98,24 +102,36 @@ function History() {
   }
 
 
+  // Brauzer "uz-UZ" ni "2026 M11 19" ko'rinishida chiqaradi,
+  // shuning uchun sana qo'lda formatlanadi: "19-noyabr, 2026, 14:05"
   function formatDate(value) {
     if (!value) return "Sana mavjud emas"
 
-    return new Intl.DateTimeFormat("uz-UZ", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(value))
+    const date = new Date(value)
+    const time = `${String(date.getHours()).padStart(2, "0")}:${String(
+      date.getMinutes()
+    ).padStart(2, "0")}`
+
+    return `${date.getDate()}-${MONTHS[date.getMonth()]}, ${date.getFullYear()}, ${time}`
   }
 
 
-  function formatDuration(seconds = 0) {
+  function formatDuration(session) {
+    const seconds = session.duration || 0
+
+    // Yozma chatda ovozli vaqt yo'q
+    if (!seconds) {
+      return session.title === "AI teacher chat"
+        ? "Yozma suhbat"
+        : "Davomiylik yozilmagan"
+    }
+
     const minutes = Math.floor(seconds / 60)
     const remainingSeconds = seconds % 60
 
-    return `${minutes} daqiqa ${remainingSeconds} soniya`
+    return minutes
+      ? `${minutes} daqiqa ${remainingSeconds} soniya`
+      : `${remainingSeconds} soniya`
   }
 
 
@@ -226,7 +242,7 @@ function History() {
 
                     <p className="mt-1 flex items-center gap-2 text-xs opacity-80">
                       <Clock size={14} />
-                      {formatDuration(session.duration)}
+                      {formatDuration(session)}
                     </p>
                   </button>
                 ))}

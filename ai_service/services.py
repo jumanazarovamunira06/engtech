@@ -59,6 +59,10 @@ def evaluate_lesson_answer(
     )
 
 
+def evaluate_staged_lesson(**kwargs):
+    return get_provider().evaluate_staged_lesson(**kwargs)
+
+
 def evaluate_teacher_lesson(
     transcript,
     level,

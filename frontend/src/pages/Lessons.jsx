@@ -19,6 +19,7 @@ function Lessons() {
   const [exam, setExam] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [needsPlacement, setNeedsPlacement] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -34,6 +35,11 @@ function Lessons() {
 
       if (curriculumResult.status === "fulfilled") {
         setCurriculum(curriculumResult.value.data)
+      } else if (
+        curriculumResult.reason.response?.status === 409
+      ) {
+        // Daraja hali aniqlanmagan — xato emas, ko'rsatma
+        setNeedsPlacement(true)
       } else {
         setError(
           curriculumResult.reason.response?.data?.detail ||
@@ -85,6 +91,28 @@ function Lessons() {
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">
               {error}
+            </div>
+          )}
+
+          {needsPlacement && (
+            <div className="rounded-[24px] border border-[#dfe8fa] bg-white p-6 text-center shadow-[0_8px_30px_rgba(31,54,91,0.05)] md:p-10">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#edf4ff] text-[#1769ff]">
+                <Mic size={26} />
+              </span>
+              <h2 className="mt-4 text-xl font-bold">
+                Avval darajangizni aniqlaymiz
+              </h2>
+              <p className="mx-auto mt-2 max-w-md leading-7 text-[#707b91]">
+                Qisqa ovozli test darajangizni aniqlaydi va sizga
+                mos darslarni ochadi.
+              </p>
+              <Link
+                to="/speaking?mode=placement"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#1769ff] px-6 py-3 font-bold text-white hover:bg-[#0758e8]"
+              >
+                <PlayCircle size={19} />
+                Testni boshlash
+              </Link>
             </div>
           )}
 

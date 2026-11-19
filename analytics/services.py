@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from chat.models import SessionFeedback
+from chat.models import SessionFeedback, SpeakingSession
 from users.models import Profile
 
 from .models import DailyAnalytics
@@ -401,4 +401,58 @@ def build_analysis(user, period, today=None):
             elapsed_days,
             profile.daily_goal_minutes,
         ),
+    }
+
+
+def build_usage(user, period):
+    # Grafiklar uchun: har kuni va kunning har soatida
+    # qancha vaqt mashq qilingani (sessiya davomiyligidan).
+    today = timezone.localdate()
+
+    if period == "weekly":
+        start = today - timedelta(days=today.weekday())
+        end = start + timedelta(days=6)
+    else:
+        start = today.replace(day=1)
+        end = start.replace(
+            day=monthrange(start.year, start.month)[1]
+        )
+
+    days = {
+        start + timedelta(days=i): {"seconds": 0, "sessions": 0}
+        for i in range((end - start).days + 1)
+    }
+    hours = [{"seconds": 0, "sessions": 0} for _ in range(24)]
+
+    sessions = SpeakingSession.objects.filter(
+        user=user,
+        status="completed",
+        started_at__date__range=[start, end],
+    )
+
+    for session in sessions:
+        started = timezone.localtime(session.started_at)
+
+        for item in (days.get(started.date()), hours[started.hour]):
+            if item is not None:
+                item["seconds"] += session.duration
+                item["sessions"] += 1
+
+    def to_minutes(item):
+        return {
+            "minutes": round(item["seconds"] / 60, 1),
+            "sessions": item["sessions"],
+        }
+
+    return {
+        "start": start,
+        "end": end,
+        "days": [
+            {"date": day, **to_minutes(item)}
+            for day, item in days.items()
+        ],
+        "hours": [
+            {"hour": hour, **to_minutes(item)}
+            for hour, item in enumerate(hours)
+        ],
     }

@@ -39,6 +39,36 @@ const SKILLS = {
   pronunciation: "Talaffuz",
 }
 
+const WEEK_DAYS = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"]
+const MONTHS = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr",
+]
+
+function formatMinutes(minutes) {
+  if (!minutes) return "0 daq"
+  if (minutes < 1) return `${Math.round(minutes * 60)} soniya`
+  if (minutes < 60) return `${Math.round(minutes)} daq`
+  const hours = Math.floor(minutes / 60)
+  const rest = Math.round(minutes % 60)
+  return rest ? `${hours} soat ${rest} daq` : `${hours} soat`
+}
+
+function formatDate(value) {
+  return `${Number(value.slice(8, 10))}-${MONTHS[Number(value.slice(5, 7)) - 1]}`
+}
+
+function hourLabel(hour) {
+  return `${String(hour).padStart(2, "0")}:00`
+}
+
+function niceMax(value) {
+  if (value <= 1) return 1
+  const power = 10 ** Math.floor(Math.log10(value))
+  const step = [1, 2, 5, 10].find((m) => m * power >= value)
+  return step * power
+}
+
 function Analytics() {
   const [data, setData] = useState(null)
   const [analysis, setAnalysis] = useState(null)
@@ -140,6 +170,8 @@ function Analytics() {
             value={monthly.total_sessions || 0}
           />
         </section>
+
+        <UsageSection />
 
         {current && (
           <section className="mt-7 rounded-3xl border border-[#e4e7ec] bg-white p-7">
@@ -289,6 +321,222 @@ function Analytics() {
           </div>
         </section>
       </main>
+    </div>
+  )
+}
+
+function UsageSection() {
+  const [period, setPeriod] = useState("weekly")
+  const [usage, setUsage] = useState(null)
+  const [failed, setFailed] = useState(false)
+
+  function changePeriod(key) {
+    if (key === period) return
+    setUsage(null)
+    setFailed(false)
+    setPeriod(key)
+  }
+
+  useEffect(() => {
+    api
+      .get("/analytics/usage/", { params: { period } })
+      .then((response) => setUsage(response.data))
+      .catch(() => setFailed(true))
+  }, [period])
+
+  const days = usage?.days || []
+  const hours = usage?.hours || []
+  const total = days.reduce((sum, day) => sum + day.minutes, 0)
+  const sessions = days.reduce((sum, day) => sum + day.sessions, 0)
+  const activeDays = days.filter((day) => day.sessions > 0).length
+  const topHour = hours.reduce(
+    (best, hour) => (hour.minutes > (best?.minutes || 0) ? hour : best),
+    null
+  )
+  const today = new Date().toLocaleDateString("sv-SE")
+
+  return (
+    <section className="mt-7 rounded-3xl border border-[#e4e7ec] bg-white p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#182033]">
+            Foydalanish vaqti
+          </h2>
+          {usage && (
+            <p className="mt-1 text-sm text-[#667085]">
+              {formatDate(usage.start)} – {formatDate(usage.end)}
+            </p>
+          )}
+        </div>
+
+        <div className="flex gap-1 rounded-xl bg-[#f5f7fb] p-1">
+          {PERIODS.slice(1).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => changePeriod(key)}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                period === key
+                  ? "bg-white text-[#3457d5] shadow-sm"
+                  : "text-[#667085] hover:text-[#182033]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {failed && (
+        <p className="mt-6 text-sm text-red-600">
+          Grafik ma’lumotini yuklab bo‘lmadi.
+        </p>
+      )}
+
+      {!usage && !failed && (
+        <div className="flex h-64 items-center justify-center">
+          <LoaderCircle className="animate-spin text-[#3457d5]" size={28} />
+        </div>
+      )}
+
+      {usage && (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Summary label="Jami vaqt" value={formatMinutes(total)} />
+            <Summary label="Sessiyalar" value={sessions} />
+            <Summary
+              label="Faol kunlar"
+              value={`${activeDays} / ${days.length}`}
+            />
+            <Summary
+              label="Eng faol vaqt"
+              value={topHour ? hourLabel(topHour.hour) : "—"}
+            />
+          </div>
+
+          <ChartCard
+            title="Har kuni qancha vaqt"
+            hint="Kunlar bo‘yicha mashq qilingan daqiqalar"
+          >
+            <BarChart
+              items={days}
+              isActive={(day) => day.date === today}
+              tooltip={(day) => formatDate(day.date)}
+              label={(day, index) =>
+                period === "weekly"
+                  ? WEEK_DAYS[index]
+                  : index % 2 === 0
+                    ? Number(day.date.slice(8, 10))
+                    : ""
+              }
+            />
+          </ChartCard>
+
+          <ChartCard
+            title="Kunning qaysi vaqtida"
+            hint="Sessiya boshlangan soat bo‘yicha jami daqiqalar"
+          >
+            <BarChart
+              items={hours}
+              tooltip={(hour) =>
+                `${hourLabel(hour.hour)} – ${hourLabel((hour.hour + 1) % 24)}`
+              }
+              label={(hour) => (hour.hour % 3 === 0 ? hourLabel(hour.hour) : "")}
+            />
+          </ChartCard>
+        </>
+      )}
+    </section>
+  )
+}
+
+function ChartCard({ title, hint, children }) {
+  return (
+    <div className="mt-6 rounded-2xl border border-[#eef1f5] p-4 sm:p-5">
+      <h3 className="font-bold text-[#182033]">{title}</h3>
+      <p className="mt-0.5 text-sm text-[#667085]">{hint}</p>
+      <div className="mt-5">{children}</div>
+    </div>
+  )
+}
+
+function BarChart({ items, label, tooltip, isActive = () => false }) {
+  const max = niceMax(Math.max(...items.map((item) => item.minutes), 0))
+  const empty = items.every((item) => item.sessions === 0)
+
+  return (
+    <div className="relative">
+      <div className="flex h-52 gap-2">
+        <div className="flex w-8 shrink-0 flex-col justify-between text-right text-[11px] text-[#98a2b3]">
+          <span>{max}</span>
+          <span>{max / 2}</span>
+          <span>0</span>
+        </div>
+
+        <div className="relative flex-1">
+          {[0, 50, 100].map((top) => (
+            <div
+              key={top}
+              className="absolute inset-x-0 border-t border-dashed border-[#eef1f5]"
+              style={{ top: `${top}%` }}
+            />
+          ))}
+
+          <div className="absolute inset-0 flex items-end gap-[2px] sm:gap-1">
+            {items.map((item, index) => (
+              <div
+                key={index}
+                tabIndex={0}
+                className="group relative flex h-full flex-1 items-end justify-center outline-none"
+              >
+                <div
+                  className={`w-full max-w-10 rounded-t-[4px] transition-colors ${
+                    item.minutes
+                      ? isActive(item)
+                        ? "bg-[#1f3fae]"
+                        : "bg-[#3457d5] group-hover:bg-[#1f3fae] group-focus:bg-[#1f3fae]"
+                      : "bg-[#e8ebf0]"
+                  }`}
+                  style={{
+                    height: item.minutes
+                      ? `max(4px, ${(item.minutes / max) * 100}%)`
+                      : "2px",
+                  }}
+                />
+
+                <div className={`pointer-events-none absolute bottom-full z-10 mb-2 hidden whitespace-nowrap ${
+                  index < items.length / 2 ? "left-0" : "right-0"
+                } rounded-xl bg-[#182033] px-3 py-2 text-xs text-white shadow-lg group-hover:block group-focus:block`}>
+                  <p className="font-semibold">{tooltip(item)}</p>
+                  <p className="mt-0.5 text-[#cbd2dd]">
+                    {formatMinutes(item.minutes)} · {item.sessions} sessiya
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {empty && (
+            <p className="absolute inset-0 flex items-center justify-center text-sm text-[#98a2b3]">
+              Bu davrda hali mashq qilinmagan
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="ml-10 mt-2 flex gap-[2px] sm:gap-1">
+        {items.map((item, index) => (
+          <span
+            key={index}
+            className={`flex-1 text-center text-[10px] sm:text-[11px] ${
+              isActive(item) ? "font-bold text-[#182033]" : "text-[#98a2b3]"
+            }`}
+          >
+            {label(item, index)}
+          </span>
+        ))}
+      </div>
+      <p className="mt-1 text-right text-[11px] text-[#98a2b3]">daqiqa</p>
     </div>
   )
 }

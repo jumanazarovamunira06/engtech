@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from ai_service.services import (
     evaluate_speaking_session,
+    evaluate_staged_lesson,
     evaluate_teacher_lesson,
 )
 from analytics.models import (
@@ -18,6 +19,11 @@ from levels.models import (
     LessonAnswerAttempt,
     LessonProgress,
     LessonTaskProgress,
+)
+from levels.lesson_flow import (
+    can_finish,
+    get_stage_rows,
+    is_staged_session,
 )
 from users.models import Profile
 
@@ -367,26 +373,6 @@ def _apply_teacher_lesson_result(
             ]
         )
 
-    lesson_progress, created = (
-        LessonProgress.objects.get_or_create(
-            user=session.user,
-            lesson=session.lesson,
-            defaults={
-                "status": "in_progress",
-            },
-        )
-    )
-
-    was_already_mastered = (
-        lesson_progress.status == "mastered"
-    )
-
-    overall_score = result["overall_score"]
-    lesson_progress.best_score = max(
-        lesson_progress.best_score,
-        overall_score,
-    )
-
     required_items = [
         item
         for item in task_progress_items
@@ -402,8 +388,41 @@ def _apply_teacher_lesson_result(
         )
     )
 
+    return _update_lesson_progress(
+        session,
+        result["overall_score"],
+        all_required_mastered,
+    )
+
+
+def _update_lesson_progress(
+    session,
+    overall_score,
+    all_required_mastered,
+):
+    now = timezone.now()
+
+    lesson_progress, created = (
+        LessonProgress.objects.get_or_create(
+            user=session.user,
+            lesson=session.lesson,
+            defaults={
+                "status": "in_progress",
+            },
+        )
+    )
+
+    was_already_mastered = (
+        lesson_progress.status == "mastered"
+    )
+
+    lesson_progress.best_score = max(
+        lesson_progress.best_score,
+        overall_score,
+    )
+
     lesson_mastered = (
-        overall_score >= 80
+        overall_score >= 75
         and all_required_mastered
     )
 
@@ -487,6 +506,14 @@ def create_teacher_lesson_feedback(session):
         else profile.current_stage
     )
 
+    if is_staged_session(session):
+        return create_staged_lesson_feedback(
+            session,
+            level,
+            audio_files,
+        )
+
+    # Eski tartibdagi (bosqichsiz) sessiyalar uchun
     tasks = [
         {
             "number": task.number,
@@ -542,6 +569,152 @@ def create_teacher_lesson_feedback(session):
         suggestions=result["suggestions"],
         feedback_text=result["feedback"],
     )
+
+
+# Umumiy ball: talaffuz kirmaydi (audio har doim ham bo'lmaydi)
+OVERALL_FIELDS = (
+    "understanding_score",
+    "application_score",
+    "fluency_score",
+    "grammar_score",
+)
+
+
+def _stage_blocks(session, rows):
+    # Har bir xabar o'zi yozilgan paytdagi bosqichga tegishli
+    messages = Message.objects.filter(
+        session=session
+    ).exclude(content="").order_by("created_at", "id")
+
+    started = [row for row in rows if row.started_at]
+    lines = {row.id: [] for row in rows}
+
+    for message in messages:
+        owner = None
+
+        for row in started:
+            if row.started_at <= message.created_at:
+                owner = row
+
+        owner = owner or (started[0] if started else None)
+
+        if owner is not None:
+            speaker = (
+                "Student"
+                if message.sender == "user"
+                else "Teacher"
+            )
+            lines[owner.id].append(
+                f"{speaker}: {message.content.strip()}"
+            )
+
+    blocks = []
+
+    for row in rows:
+        status = (
+            row.status
+            if row.status in ("completed", "skipped")
+            else "not reached"
+            if row.status in ("pending", "not_started")
+            else "not finished"
+        )
+        conversation = "\n".join(lines[row.id]) or "(no messages)"
+        blocks.append(
+            f"--- STAGE: {row.task.task_type} "
+            f"({'required' if row.task.is_required else 'optional'}) "
+            f"| status: {status} | student answers: {row.turn_count} ---\n"
+            f"{conversation}"
+        )
+
+    return "\n\n".join(blocks)
+
+
+def create_staged_lesson_feedback(session, level, audio_files):
+    rows = get_stage_rows(session)
+    lesson = session.lesson
+
+    result = evaluate_staged_lesson(
+        level=level,
+        lesson_title=lesson.title,
+        objective=lesson.objective,
+        grammar_focus=lesson.grammar_focus,
+        stage_blocks=_stage_blocks(session, rows),
+        audio_files=audio_files,
+    )
+
+    stage_results = {
+        item["stage"]: item
+        for item in result["stages"]
+    }
+
+    with transaction.atomic():
+        for row in rows:
+            item = stage_results.get(row.task.task_type)
+
+            # Faqat haqiqatan javob berilgan, tugagan bosqich baholanadi
+            if row.status == "completed" and row.turn_count > 0 and item:
+                row.score = item["score"]
+                row.feedback = item["feedback"]
+            elif row.status == "skipped":
+                row.score = 0
+                row.feedback = "Bu bosqich kerak bo‘lmagani uchun o‘tkazib yuborildi."
+            else:
+                row.score = 0
+                row.feedback = (
+                    "Bu bosqichda baholash uchun javob yo‘q."
+                    if row.status == "completed"
+                    else "Bu bosqichga yetib kelinmadi."
+                )
+
+            row.save(update_fields=["score", "feedback", "updated_at"])
+
+        overall_score = round(
+            sum(result[field] for field in OVERALL_FIELDS)
+            / len(OVERALL_FIELDS)
+        )
+
+        required_done = can_finish(rows) and all(
+            row.score >= 65
+            for row in rows
+            if row.task.is_required
+        )
+
+        _update_lesson_progress(
+            session,
+            overall_score,
+            required_done,
+        )
+
+    mistakes = "; ".join(
+        f"{item['mistake']} → {item['correction']}"
+        for item in result["mistakes"]
+    )
+
+    feedback = _save_session_feedback(
+        session=session,
+        grammar_score=result["grammar_score"],
+        fluency_score=result["fluency_score"],
+        vocabulary_score=result["vocabulary_score"],
+        pronunciation_score=result["pronunciation_score"],
+        mistakes=mistakes or "Aniq xato topilmadi.",
+        suggestions=result["next_lesson_tips"],
+        feedback_text=result["feedback"],
+    )
+
+    feedback.details = {
+        "overall_score": overall_score,
+        "understanding_score": result["understanding_score"],
+        "application_score": result["application_score"],
+        "pronunciation_assessed": bool(audio_files),
+        "lesson_complete": can_finish(rows),
+        "strengths": result["strengths"],
+        "mistakes": result["mistakes"],
+        "review_rules": result["review_rules"],
+        "next_lesson_tips": result["next_lesson_tips"],
+    }
+    feedback.save(update_fields=["details"])
+
+    return feedback
 
 
 def create_legacy_lesson_feedback(session):

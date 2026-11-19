@@ -33,6 +33,42 @@ const MAX_RECORDED_AUDIO_BYTES =
   LIVE_SAMPLE_RATE *
   2 *
   PRONUNCIATION_SAMPLE_SECONDS
+// Shundan baland ovoz o'quvchi gapirayotgan vaqt deb hisoblanadi
+const VOICE_RMS_THRESHOLD = 0.015
+
+// AI ustoz bosqich tugaganini shu tool orqali taklif qiladi,
+// qarorni backend qabul qiladi (levels/lesson_flow.py)
+const LESSON_STAGE_TOOL = {
+  functionDeclarations: [
+    {
+      name: "update_lesson_stage",
+      description:
+        "Report that the current lesson stage is finished " +
+        "(completed) or not needed (skipped). The application " +
+        "validates it and returns the next instruction.",
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          stage: {
+            type: "STRING",
+            enum: [
+              "explanation",
+              "guided_practice",
+              "correction",
+              "free_speaking",
+              "final_check",
+            ],
+          },
+          status: {
+            type: "STRING",
+            enum: ["completed", "skipped"],
+          },
+        },
+        required: ["stage", "status"],
+      },
+    },
+  ],
+}
 
 function Speaking() {
   const navigate = useNavigate()
@@ -69,6 +105,9 @@ function Speaking() {
   const intentionalCloseRef = useRef(false)
   const exitDialogOpenRef = useRef(false)
   const isPausedRef = useRef(false)
+  const lessonStateRef = useRef(null)
+  const activeSecondsRef = useRef(0)
+  const voicedSampleCountRef = useRef(0)
 
   const [messages, setMessages] = useState([])
   const [status, setStatus] = useState("idle")
@@ -88,6 +127,8 @@ function Speaking() {
     useState(false)
   const [showExitDialog, setShowExitDialog] =
     useState(false)
+  const [exitToDashboard, setExitToDashboard] =
+    useState(true)
   const [isPaused, setIsPaused] = useState(false)
   const [isAiSpeaking, setIsAiSpeaking] =
     useState(false)
@@ -109,6 +150,11 @@ function Speaking() {
     mode === "placement" || mode === "stage-exam"
 
   const currentQuestion = questions[currentQuestionIndex]
+  const lessonIncomplete =
+    mode === "lesson" &&
+    tasks.some(
+      (task) => task.required && task.status !== "completed"
+    )
 
   const pageTitle = useMemo(() => {
     if (mode === "placement") return "Darajani aniqlash"
@@ -153,15 +199,20 @@ function Speaking() {
     setUserTranscript("")
     setAiTranscript("")
     setMessages([])
-    setElapsedSeconds(0)
     setIsPaused(false)
     setIsAiSpeaking(false)
     isPausedRef.current = false
     userTranscriptRef.current = ""
     aiTranscriptRef.current = ""
-    audioChunksRef.current = []
-    recordedAudioBytesRef.current = 0
-    capturedSampleCountRef.current = 0
+    // Qayta ulanishda (o'sha sessiya) vaqt hisobi davom etadi
+    if (!sessionIdRef.current) {
+      audioChunksRef.current = []
+      recordedAudioBytesRef.current = 0
+      capturedSampleCountRef.current = 0
+      activeSecondsRef.current = 0
+      voicedSampleCountRef.current = 0
+      setElapsedSeconds(0)
+    }
     questionsRef.current = []
     currentQuestionIndexRef.current = 0
     setQuestions([])
@@ -185,30 +236,16 @@ function Speaking() {
       }
 
       setLesson(payload.lesson || null)
-      setTasks(
-        payload.tasks ||
-          payload.lesson?.tasks ||
-          payload.task_progress ||
-          []
-      )
+      applyLessonState(payload.lesson_state)
 
+      // Bosqich ko'rsatmalari faqat backenddan keladi
       return {
         sessionId,
         coachInstruction:
           payload.coach_instruction || "",
         initialPrompt:
-          "Begin with a very short lesson reminder: explain " +
-          "one key phrase or rule in no more than two short " +
-          "sentences. Use simple Uzbek only when useful. " +
-          "Then give one open diagnostic challenge based on " +
-          "the lesson objective. If the student already " +
-          "demonstrates the full lesson objective, do not ask " +
-          "them to repeat it and do not add optional questions " +
-          "about work, hobbies or unrelated details. Give " +
-          "brief feedback, clearly say the lesson is complete, " +
-          "and tell them they may press Yakunlash. Otherwise, " +
-          "move to the first skill that is genuinely missing. " +
-          "Ask only one thing at a time.",
+          payload.lesson_state?.instruction ||
+          "Start the lesson now.",
       }
     }
 
@@ -341,53 +378,10 @@ function Speaking() {
 
       const token = tokenResponse.data.token
       const model = tokenResponse.data.model
-      const baseCoachInstruction =
+      const coachInstruction =
         prepared.coachInstruction ||
         tokenResponse.data.coach_instruction ||
         buildFreePracticeInstruction()
-      const coachInstruction =
-        mode === "lesson"
-          ? `${baseCoachInstruction}
-
-ADAPTIVE LESSON OVERRIDE:
-- HIGHEST PRIORITY STOPPING RULE: once the student has
-  independently demonstrated the full lesson objective, stop
-  teaching. Give brief feedback, say the lesson is complete,
-  and tell the student to press “Yakunlash”.
-- Do not ask for hobbies, work, extra personal details or
-  another repetition merely to prolong the conversation.
-- Never ask the student to repeat a task that was already
-  completed successfully in the same session.
-- If the student says “no” to an optional expansion, accept
-  it. Do not replace it with a different optional question.
-- Start every lesson attempt with a 15–30 second micro-lesson:
-  briefly remind the student of one key phrase, pattern or
-  rule, then give a short diagnostic opportunity.
-- Do not completely omit the explanation stage. Either teach
-  the key point briefly or explicitly confirm that the
-  student's independent answer already proves understanding.
-- A rich independent answer can demonstrate several lesson
-  tasks. Credit that evidence without forcing unnecessary
-  repetition.
-- On a repeated lesson attempt, do not repeat the entire
-  lesson from the beginning. Give a short useful recap and
-  continue from the first skill that is genuinely missing.
-- If the student says they do not understand or asks for an
-  explanation, pause the diagnostic and teach the point in
-  simple Uzbek with one or two English examples.
-- Correct only a real, important mistake. If there is no
-  meaningful error, treat correction as demonstrated and
-  move on.
-- Do not demand exact prepared sentences or parrot
-  repetition.
-- Use at most one necessary follow-up per learning goal.
-- Once the lesson objective is demonstrated, summarize
-  briefly and tell the student they may press “Yakunlash”.
-  Do not open a new hobby or unrelated topic.
-- Accented Latin ASR spellings such as “Özbekistan” are not
-  automatically pronunciation mistakes.
-`
-          : baseCoachInstruction
 
       const mediaStream =
         await navigator.mediaDevices.getUserMedia({
@@ -431,6 +425,9 @@ ADAPTIVE LESSON OVERRIDE:
               },
               inputAudioTranscription: {},
               outputAudioTranscription: {},
+              ...(mode === "lesson"
+                ? { tools: [LESSON_STAGE_TOOL] }
+                : {}),
             },
           })
         )
@@ -455,6 +452,11 @@ ADAPTIVE LESSON OVERRIDE:
               },
             })
           )
+          return
+        }
+
+        if (response.toolCall) {
+          await handleToolCall(response.toolCall, socket)
           return
         }
 
@@ -562,58 +564,170 @@ ADAPTIVE LESSON OVERRIDE:
     }
   }
 
-  async function handleCompletedTurn(socket) {
-    const completedUserTranscript =
-      userTranscriptRef.current
-    const completedAiTranscript =
-      aiTranscriptRef.current
+  function applyLessonState(state) {
+    if (!state) return
 
-    const completedMessages = []
+    lessonStateRef.current = state
+    setTasks(state.stages || [])
 
-    if (completedUserTranscript) {
-      messageIdRef.current += 1
-      completedMessages.push({
-        id: `user-${messageIdRef.current}`,
-        sender: "user",
-        text: completedUserTranscript,
-      })
+    if (state.all_done) {
+      setNotice(
+        "Barcha bosqichlar bajarildi. Natijani ko‘rish uchun " +
+          "“Yakunlash” tugmasini bosing."
+      )
+    }
+  }
+
+  async function saveTranscript(userText, aiText) {
+    if (!sessionIdRef.current || (!userText && !aiText)) {
+      return null
     }
 
-    if (completedAiTranscript) {
-      messageIdRef.current += 1
-      completedMessages.push({
-        id: `ai-${messageIdRef.current}`,
-        sender: "ai",
-        text: completedAiTranscript,
-      })
+    const payload = {
+      session: sessionIdRef.current,
+      user_transcript: userText,
+      ai_transcript: aiText,
     }
 
-    if (completedMessages.length > 0) {
-      setMessages((previous) => [
-        ...previous,
-        ...completedMessages,
-      ])
-    }
-
-    userTranscriptRef.current = ""
-    aiTranscriptRef.current = ""
-    setUserTranscript("")
-    setAiTranscript("")
-
-    if (
-      sessionIdRef.current &&
-      (completedUserTranscript || completedAiTranscript)
-    ) {
+    // Javob yo'qolmasligi uchun bir marta qayta urinadi
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        await api.post("/chat/api/live-transcript/", {
-          session: sessionIdRef.current,
-          user_transcript: completedUserTranscript,
-          ai_transcript: completedAiTranscript,
-        })
+        const response = await api.post(
+          "/chat/api/live-transcript/",
+          payload
+        )
+        return response.data
       } catch (saveError) {
         console.error(
           "Suhbat matnini saqlab bo‘lmadi:",
           saveError.response?.data || saveError.message
+        )
+
+        if (attempt === 0) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, 1000)
+          )
+        }
+      }
+    }
+
+    return null
+  }
+
+  function takeTranscript(sender) {
+    const ref =
+      sender === "user" ? userTranscriptRef : aiTranscriptRef
+    const text = ref.current
+    ref.current = ""
+
+    if (sender === "user") {
+      setUserTranscript("")
+    } else {
+      setAiTranscript("")
+    }
+
+    if (text) {
+      messageIdRef.current += 1
+      setMessages((previous) => [
+        ...previous,
+        {
+          id: `${sender}-${messageIdRef.current}`,
+          sender,
+          text,
+        },
+      ])
+    }
+
+    return text
+  }
+
+  // AI tool chaqirganda o'quvchi javobi avval joriy bosqichga
+  // yoziladi, keyin AI signali backendda tekshiriladi.
+  async function handleToolCall(toolCall, socket) {
+    const functionResponses = []
+
+    for (const call of toolCall.functionCalls || []) {
+      let result = {
+        accepted: false,
+        message: "Unknown tool.",
+      }
+
+      if (call.name === "update_lesson_stage") {
+        try {
+          const turnData = await saveTranscript(
+            takeTranscript("user"),
+            ""
+          )
+          applyLessonState(turnData?.lesson_state)
+
+          const response = await api.post(
+            `/levels/api/lessons/sessions/${sessionIdRef.current}/stage/`,
+            call.args || {}
+          )
+          const state = response.data
+          applyLessonState(state)
+
+          result = {
+            accepted: state.accepted,
+            message: state.message,
+            current_stage: state.current_stage,
+            next_instruction:
+              state.instruction ||
+              turnData?.lesson_state?.instruction ||
+              "",
+          }
+        } catch (stageError) {
+          console.error(stageError)
+          result = {
+            accepted: false,
+            message:
+              "The application could not save the stage. " +
+              "Continue the current stage.",
+          }
+        }
+      }
+
+      functionResponses.push({
+        id: call.id,
+        name: call.name,
+        response: result,
+      })
+    }
+
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(
+        JSON.stringify({
+          toolResponse: { functionResponses },
+        })
+      )
+    }
+  }
+
+  async function handleCompletedTurn(socket) {
+    const completedUserTranscript = takeTranscript("user")
+    const completedAiTranscript = takeTranscript("ai")
+
+    const saved = await saveTranscript(
+      completedUserTranscript,
+      completedAiTranscript
+    )
+
+    // Backend bosqichni o'zi almashtirgan bo'lsa (yetarli javob
+    // yig'ilgan), yangi bosqich ko'rsatmasi AI'ga yuboriladi
+    const state = saved?.lesson_state
+
+    if (state) {
+      applyLessonState(state)
+
+      if (
+        state.changed &&
+        state.instruction &&
+        socket.readyState === WebSocket.OPEN
+      ) {
+        socket.send(
+          JSON.stringify({
+            realtimeInput: { text: state.instruction },
+          })
         )
       }
     }
@@ -749,6 +863,11 @@ ADAPTIVE LESSON OVERRIDE:
       if (aiPlaybackCountRef.current > 0) return
 
       capturedSampleCountRef.current += pcm.length
+
+      if (getRms(normalized) > VOICE_RMS_THRESHOLD) {
+        voicedSampleCountRef.current += pcm.length
+      }
+
       storeAudioChunk(pcm)
 
       socket.send(
@@ -791,15 +910,12 @@ ADAPTIVE LESSON OVERRIDE:
       chunk.byteLength
   }
 
+  // Faol dars vaqti: AI gapirgan vaqt ham kiradi, pauza kirmaydi
   function startElapsedTimer() {
     stopElapsedTimer()
     timerRef.current = window.setInterval(() => {
-      setElapsedSeconds(
-        Math.floor(
-          capturedSampleCountRef.current /
-            LIVE_SAMPLE_RATE
-        )
-      )
+      activeSecondsRef.current += 1
+      setElapsedSeconds(activeSecondsRef.current)
     }, 1000)
   }
 
@@ -859,7 +975,9 @@ ADAPTIVE LESSON OVERRIDE:
   }
 
   async function uploadSessionAudio() {
+    // Audio faqat dars baholashida (talaffuz uchun) ishlatiladi
     if (
+      mode !== "lesson" ||
       !sessionIdRef.current ||
       audioChunksRef.current.length === 0
     ) {
@@ -943,10 +1061,11 @@ ADAPTIVE LESSON OVERRIDE:
           {
             duration_seconds: Math.max(
               1,
-              Math.round(
-                capturedSampleCountRef.current /
-                  LIVE_SAMPLE_RATE
-              )
+              activeSecondsRef.current
+            ),
+            speaking_seconds: Math.round(
+              voicedSampleCountRef.current /
+                LIVE_SAMPLE_RATE
             ),
           }
         )
@@ -988,7 +1107,25 @@ ADAPTIVE LESSON OVERRIDE:
     }
 
     exitDialogOpenRef.current = true
+    setExitToDashboard(true)
     setShowExitDialog(true)
+  }
+
+  // Majburiy bosqichlar tugamagan darsni yakunlashdan oldin
+  // ogohlantiradi (backend baribir o'zlashtirilgan deb belgilamaydi)
+  function requestFinish() {
+    if (
+      mode === "lesson" &&
+      lessonStateRef.current &&
+      !lessonStateRef.current.can_finish
+    ) {
+      exitDialogOpenRef.current = true
+      setExitToDashboard(false)
+      setShowExitDialog(true)
+      return
+    }
+
+    finishConversation()
   }
 
   function togglePause() {
@@ -1052,7 +1189,7 @@ ADAPTIVE LESSON OVERRIDE:
     setShowExitDialog(false)
 
     await finishConversation({
-      goToDashboard: true,
+      goToDashboard: exitToDashboard,
     })
   }
 
@@ -1131,7 +1268,7 @@ ADAPTIVE LESSON OVERRIDE:
 
           <button
             type="button"
-            onClick={() => finishConversation()}
+            onClick={requestFinish}
             disabled={
               !sessionIdRef.current ||
               isFinishing ||
@@ -1283,7 +1420,7 @@ ADAPTIVE LESSON OVERRIDE:
 
                   <button
                     type="button"
-                    onClick={() => finishConversation()}
+                    onClick={requestFinish}
                     className="inline-flex items-center gap-3 rounded-2xl bg-red-500 px-8 py-4 font-bold text-white hover:bg-red-600"
                   >
                     <PhoneOff size={21} />
@@ -1335,8 +1472,14 @@ ADAPTIVE LESSON OVERRIDE:
             </h2>
 
             <p className="mt-3 leading-7 text-[#667085]">
-              Dashboardga chiqishdan oldin dars yakunlanadi
-              va hozirgacha aytgan javoblaringiz baholanadi.
+              {lessonIncomplete
+                ? "Majburiy bosqichlar (tushuntirish, erkin " +
+                  "gapirish, yakuniy tekshiruv) hali tugamagan. " +
+                  "Hozir yakunlasangiz javoblaringiz saqlanadi va " +
+                  "baholanadi, lekin dars o‘zlashtirilgan " +
+                  "hisoblanmaydi."
+                : "Dashboardga chiqishdan oldin dars yakunlanadi " +
+                  "va hozirgacha aytgan javoblaringiz baholanadi."}
             </p>
 
             <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -1353,7 +1496,9 @@ ADAPTIVE LESSON OVERRIDE:
                 onClick={finishAndExitToDashboard}
                 className="rounded-xl bg-[#3457d5] px-5 py-3 font-bold text-white hover:bg-[#2948bd]"
               >
-                Yakunlash va Dashboardga chiqish
+                {exitToDashboard
+                  ? "Yakunlash va Dashboardga chiqish"
+                  : "Baribir yakunlash"}
               </button>
             </div>
           </div>
@@ -1608,10 +1753,10 @@ function TopicPicker({
             key={topic.id}
             type="button"
             onClick={() => onSelect(topic.id)}
-            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+            className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${
               selectedId === topic.id
-                ? "border-[#1769ff] bg-[#1769ff] text-white"
-                : "border-[#dfe5ee] bg-white text-[#526078] hover:border-[#1769ff]"
+                ? "border-[#1769ff] bg-[#1769ff] text-white shadow-sm"
+                : "border-[#dfe5ee] bg-white text-[#526078] hover:border-[#1769ff] hover:text-[#1769ff]"
             }`}
           >
             {topic.title}
@@ -1633,7 +1778,7 @@ function TopicPicker({
         maxLength={500}
         rows={2}
         placeholder="Yoki o‘z mavzuingizni yozing. Masalan: Men aeroportdaman, sen pasport nazoratchisisan."
-        className="mt-4 w-full rounded-xl border border-[#dfe5ee] p-3 text-sm outline-none focus:border-[#1769ff]"
+        className="mt-4 w-full resize-none rounded-2xl border border-[#dfe5ee] bg-white px-4 py-3 text-sm leading-6 outline-none placeholder:text-[#98a2b3] focus:border-[#1769ff]"
       />
     </div>
   )
@@ -1681,27 +1826,17 @@ function TaskStrip({ tasks }) {
           Bugungi dars yo‘li
         </p>
         <p className="mt-1 text-sm text-slate-500">
-          Bilgan bosqichingiz avtomatik o‘tiladi — aynan shu
-          tartibda takrorlash shart emas.
+          Ustoz bosqichlarni tartib bilan olib boradi.
+          Mashq va tuzatish kerak bo‘lmasa o‘tkazib yuboriladi.
         </p>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {tasks.map((task, index) => {
-          const source = task.task || task
-          const title =
-            getLocalizedTaskTitle(
-              source.task_type ||
-                source.task__task_type,
-              source.title ||
-                source.task__title,
-              index
-            )
-          const taskStatus =
-            task.status || "not_started"
+          const taskStatus = task.status || "pending"
 
           return (
             <div
-              key={source.id || index}
+              key={task.task_id || index}
               className={`rounded-2xl border p-4 ${
                 taskStatus === "completed"
                   ? "border-emerald-200 bg-emerald-50"
@@ -1724,16 +1859,16 @@ function TaskStrip({ tasks }) {
                 )}
                 <span className="text-xs font-bold text-[#667085]">
                   {index + 1}-qadam
+                  {task.required ? " · majburiy" : ""}
                 </span>
               </div>
               <p className="mt-2 text-sm font-semibold text-[#182033]">
-                {title}
+                {getLocalizedTaskTitle(task.stage, task.title, index)}
               </p>
               <p className="mt-1 text-xs leading-5 text-slate-500">
-                {getTaskDescription(
-                  source.task_type ||
-                    source.task__task_type
-                )}
+                {taskStatus === "skipped"
+                  ? "Kerak bo‘lmadi, o‘tkazib yuborildi"
+                  : getTaskDescription(task.stage)}
               </p>
             </div>
           )
@@ -1759,6 +1894,11 @@ function ResultPanel({
   const feedbackUnavailable =
     (mode === "lesson" || mode === "free") &&
     !feedback
+  // Bosqichli dars baholashi tafsilotlari
+  const details =
+    feedback?.details?.understanding_score !== undefined
+      ? feedback.details
+      : null
 
   return (
     <section className="rounded-[32px] border border-white bg-white/95 p-6 shadow-2xl shadow-slate-200/60 md:p-9">
@@ -1774,10 +1914,12 @@ function ResultPanel({
                 ? result.passed
                   ? "Imtihondan o‘tdingiz"
                   : "Yana mashq kerak"
-                : lessonResult?.progress?.status ===
-                    "mastered"
-                  ? "Dars o‘zlashtirildi"
-                  : "Natijangiz tayyor"}
+                : lessonResult?.lesson_complete === false
+                  ? "Dars to‘liq yakunlanmadi"
+                  : lessonResult?.progress?.status ===
+                      "mastered"
+                    ? "Dars o‘zlashtirildi"
+                    : "Natijangiz tayyor"}
           </h2>
           <p className="mt-2 max-w-2xl leading-7 text-[#667085]">
             {scoreSource?.feedback ||
@@ -1794,7 +1936,33 @@ function ResultPanel({
         </Link>
       </div>
 
-      {scoreSource && (
+      {lessonResult?.lesson_complete === false && (
+        <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
+          Majburiy bosqichlar tugamagani uchun dars
+          o‘zlashtirilgan deb hisoblanmadi. Javoblaringiz
+          saqlandi — darsni qayta boshlab davom ettiring.
+        </div>
+      )}
+
+      {details && (
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ScoreCard label="Umumiy natija" value={details.overall_score} />
+          <ScoreCard label="Tushunish" value={details.understanding_score} />
+          <ScoreCard label="Qo‘llash" value={details.application_score} />
+          <ScoreCard label="Ravonlik" value={feedback.fluency_score} />
+          <ScoreCard label="Grammatika" value={feedback.grammar_score} />
+          <ScoreCard
+            label="Talaffuz"
+            value={
+              details.pronunciation_assessed
+                ? feedback.pronunciation_score
+                : null
+            }
+          />
+        </div>
+      )}
+
+      {scoreSource && !details && (
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <ScoreCard
             label="Grammatika"
@@ -1827,7 +1995,9 @@ function ResultPanel({
                 className={`rounded-2xl border p-5 ${
                   task.status === "completed"
                     ? "border-emerald-200 bg-emerald-50"
-                    : "border-amber-200 bg-amber-50"
+                    : task.status === "skipped"
+                      ? "border-slate-200 bg-slate-50"
+                      : "border-amber-200 bg-amber-50"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -1841,7 +2011,9 @@ function ResultPanel({
                   <span className="font-bold">
                     {task.status === "completed"
                       ? `${task.score}%`
-                      : "Bajarilmadi"}
+                      : task.status === "skipped"
+                        ? "O‘tkazib yuborildi"
+                        : "Bajarilmadi"}
                   </span>
                 </div>
                 <p className="mt-2 text-sm leading-6 text-[#667085]">
@@ -1853,7 +2025,28 @@ function ResultPanel({
         </div>
       )}
 
-      {feedback?.mistakes && (
+      {details && (
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
+          <ResultList title="Kuchli tomonlar" items={details.strengths} />
+          <ResultList
+            title="Qayta o‘rganish kerak"
+            items={details.review_rules}
+          />
+          <ResultList
+            title="Xatolar va tushuntirish"
+            items={(details.mistakes || []).map(
+              (item) =>
+                `${item.mistake} → ${item.correction}. ${item.explanation}`
+            )}
+          />
+          <ResultText
+            title="Keyingi dars uchun tavsiya"
+            text={details.next_lesson_tips}
+          />
+        </div>
+      )}
+
+      {feedback?.mistakes && !details && (
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <ResultText
             title="Xatolar"
@@ -1902,19 +2095,33 @@ function ResultPanel({
 }
 
 function ScoreCard({ label, value }) {
-  const normalized =
-    value === null || value === undefined
-      ? 0
-      : value
-
   return (
     <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5">
       <p className="text-sm font-semibold text-[#667085]">
         {label}
       </p>
       <p className="mt-2 text-3xl font-bold text-[#182033]">
-        {normalized}%
+        {value === null || value === undefined
+          ? "—"
+          : `${value}%`}
       </p>
+    </div>
+  )
+}
+
+function ResultList({ title, items }) {
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5">
+      <p className="font-bold text-[#182033]">{title}</p>
+      {items?.length ? (
+        <ul className="mt-2 list-disc space-y-1 pl-5 leading-7 text-[#667085]">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[#667085]">—</p>
+      )}
     </div>
   )
 }
@@ -2013,11 +2220,12 @@ function getLocalizedTaskTitle(
   index
 ) {
   const titles = {
-    explanation: "Dars tilini tushunish",
-    guided_practice: "Foydali javoblar tuzish",
-    correction: "Aniqlik va tabiiylikni yaxshilash",
+    explanation: "Qoidani tushunish",
+    guided_practice: "Yo‘naltirilgan mashq",
+    correction: "Xatolar ustida ishlash",
     roleplay: "Haqiqiy vaziyatda inglizcha gapirish",
-    free_speaking: "Ko‘nikmani mustaqil ko‘rsatish",
+    free_speaking: "Erkin gapirish",
+    final_check: "Yakuniy tekshiruv",
   }
 
   return (
@@ -2029,11 +2237,12 @@ function getLocalizedTaskTitle(
 
 function getTaskDescription(taskType) {
   const descriptions = {
-    explanation: "Ma’noni tushunish yoki bilganini ko‘rsatish",
-    guided_practice: "Ustoz yordami bilan foydali gap tuzish",
-    correction: "Faqat haqiqiy xato bo‘lsa tuzatib aytish",
+    explanation: "Ustoz asosiy qoidani misollar bilan tushuntiradi",
+    guided_practice: "Ustoz yordamida 1–2 ta mashq",
+    correction: "Faqat haqiqiy xatolar tushuntiriladi",
     roleplay: "Kichik hayotiy vaziyatda tabiiy javob berish",
-    free_speaking: "Yodlangan matnsiz mustaqil gapirish",
+    free_speaking: "Mavzu bo‘yicha mustaqil fikr bildirish",
+    final_check: "Yordamsiz yangi savollarga javob berish",
   }
 
   return descriptions[taskType] || "Speaking ko‘nikmasi"
@@ -2132,6 +2341,16 @@ function formatDuration(totalSeconds) {
   return `${String(minutes).padStart(2, "0")}:${String(
     seconds
   ).padStart(2, "0")}`
+}
+
+function getRms(samples) {
+  let sum = 0
+
+  for (let index = 0; index < samples.length; index += 1) {
+    sum += samples[index] * samples[index]
+  }
+
+  return Math.sqrt(sum / Math.max(1, samples.length))
 }
 
 function float32ToInt16(floatData) {

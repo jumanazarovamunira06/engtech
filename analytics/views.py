@@ -21,6 +21,7 @@ from .serializers import (
 from .services import (
     PERIODS,
     build_analysis,
+    build_usage,
 )
 
 
@@ -267,3 +268,18 @@ class AnalysisAPIView(APIView):
         return Response(
             build_analysis(request.user, period)
         )
+
+
+class UsageAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        period = request.query_params.get("period", "weekly")
+
+        if period not in ("weekly", "monthly"):
+            return Response(
+                {"detail": "period weekly yoki monthly bo‘lishi kerak."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(build_usage(request.user, period))

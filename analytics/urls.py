@@ -6,6 +6,7 @@ from .views import (
     WeeklyAnalyticsView,
     MonthlyAnalyticsView,
     DashboardAPIView,
+    UsageAPIView,
 )
 
 
@@ -38,5 +39,11 @@ urlpatterns = [
         "analysis/",
         AnalysisAPIView.as_view(),
         name="analytics-analysis",
+    ),
+
+    path(
+        "usage/",
+        UsageAPIView.as_view(),
+        name="analytics-usage",
     ),
 ]

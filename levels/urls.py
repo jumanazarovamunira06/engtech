@@ -13,6 +13,7 @@ from .views import (
     StageExamAnswerAPIView,
     StageExamStatusAPIView,
     StartStageExamAPIView,
+    LessonStageAPIView,
 )
 
 
@@ -76,6 +77,11 @@ urlpatterns = [
         "api/lessons/<int:pk>/start/",
         StartLessonAPIView.as_view(),
         name="lesson-start",
-    ),    
+    ),
+    path(
+        "api/lessons/sessions/<int:pk>/stage/",
+        LessonStageAPIView.as_view(),
+        name="lesson-stage",
+    ),
 
 ]

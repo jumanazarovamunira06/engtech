@@ -5,6 +5,12 @@ from levels.models import (
     LessonProgress,
     LessonTaskProgress,
 )
+from levels.lesson_flow import (
+    can_finish,
+    get_stage_rows,
+    is_staged_session,
+    register_student_turn,
+)
 import logging
 
 
@@ -291,12 +297,35 @@ class FinishSpeakingSessionAPIView(APIView):
                     wall_duration,
                 )
 
+            # O'quvchining real gapirgan vaqti (frontend ovozni
+            # aniqlab hisoblaydi) va javoblari soni
+            try:
+                speaking_seconds = int(
+                    request.data.get("speaking_seconds") or 0
+                )
+            except (TypeError, ValueError):
+                speaking_seconds = 0
+
+            session.speaking_duration = max(
+                0,
+                min(speaking_seconds, session.duration),
+            )
+            session.turn_count = (
+                Message.objects.filter(
+                    session=session,
+                    sender="user",
+                )
+                .exclude(content="")
+                .count()
+            )
             session.status = "completed"
 
             session.save(
                 update_fields=[
                     "ended_at",
                     "duration",
+                    "speaking_duration",
+                    "turn_count",
                     "status",
                 ]
             )
@@ -375,17 +404,27 @@ class FinishSpeakingSessionAPIView(APIView):
                 .first()
             )
 
-            task_progress = list(
-                LessonTaskProgress.objects.filter(
-                    session=session
+            staged = is_staged_session(session)
+            task_progress = LessonTaskProgress.objects.filter(
+                session=session
+            )
+
+            if staged:
+                task_progress = task_progress.filter(
+                    task__is_active=True
                 )
+
+            task_progress = list(
+                task_progress
                 .select_related("task")
                 .order_by("task__number")
                 .values(
                     "task__number",
                     "task__title",
                     "task__task_type",
+                    "task__is_required",
                     "status",
+                    "turn_count",
                     "score",
                     "feedback",
                 )
@@ -394,6 +433,13 @@ class FinishSpeakingSessionAPIView(APIView):
             response_data["lesson_result"] = {
                 "progress": lesson_progress,
                 "tasks": task_progress,
+                # Majburiy bosqichlar tugamagan bo'lsa dars
+                # o'zlashtirilgan deb hisoblanmaydi
+                "lesson_complete": (
+                    can_finish(get_stage_rows(session))
+                    if staged
+                    else None
+                ),
             }
 
         return Response(
@@ -570,11 +616,24 @@ class ChatAPIView(APIView):
 
         profile = request.user.profile
 
-        ai_result = chat_with_ai(
-            message=user_message,
-            level=profile.current_stage,
-            conversation_history=previous_messages,
-        )
+        try:
+            ai_result = chat_with_ai(
+                message=user_message,
+                level=profile.current_stage,
+                conversation_history=previous_messages,
+            )
+        except Exception:
+            logger.exception("Chat AI reply failed.")
+
+            return Response(
+                {
+                    "detail": (
+                        "AI hozir band, javob tayyorlanmadi. "
+                        "Birozdan keyin qayta yozib ko‘ring."
+                    )
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         ai_response = ai_result["reply"]
 
@@ -678,14 +737,29 @@ class LiveTranscriptAPIView(APIView):
                     )
                 )
 
+        response_data = {
+            "saved": True,
+            "message_ids": [
+                message.id
+                for message in created_messages
+            ],
+        }
+
+        # Darsda o'quvchi javobi joriy bosqichga yoziladi
+        if (
+            session.lesson_id is not None
+            and user_transcript
+            and is_staged_session(session)
+        ):
+            response_data["lesson_state"] = (
+                register_student_turn(
+                    session,
+                    user_transcript,
+                )
+            )
+
         return Response(
-            {
-                "saved": True,
-                "message_ids": [
-                    message.id
-                    for message in created_messages
-                ],
-            },
+            response_data,
             status=status.HTTP_201_CREATED,
         )
         
