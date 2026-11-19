@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.utils import timezone
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -17,6 +17,10 @@ from .serializers import (
     DailyAnalyticsSerializer,
     MonthlyAnalyticsSerializer,
     WeeklyAnalyticsSerializer,
+)
+from .services import (
+    PERIODS,
+    build_analysis,
 )
 
 
@@ -228,4 +232,38 @@ class DashboardAPIView(APIView):
                 ),
                 "last_7_days": last_7_days,
             }
+        )
+        
+        
+
+class AnalysisAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        period = request.query_params.get("period")
+
+        if period is None:
+            return Response(
+                {
+                    period: build_analysis(
+                        request.user,
+                        period,
+                    )
+                    for period in PERIODS
+                }
+            )
+
+        if period not in PERIODS:
+            return Response(
+                {
+                    "detail": (
+                        "period daily, weekly yoki "
+                        "monthly bo‘lishi kerak."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            build_analysis(request.user, period)
         )

@@ -91,6 +91,16 @@ function Speaking() {
   const [isPaused, setIsPaused] = useState(false)
   const [isAiSpeaking, setIsAiSpeaking] =
     useState(false)
+  const [scenarios, setScenarios] = useState([])
+  const [scenarioId, setScenarioId] = useState(null)
+  const [situation, setSituation] = useState("")
+
+  const isRolePlay = Boolean(
+    scenarioId || situation.trim()
+  )
+  const selectedScenario = scenarios.find(
+    (scenario) => scenario.id === scenarioId
+  )
 
   const isActive = status === "active"
   const isConnecting = status === "connecting"
@@ -105,8 +115,28 @@ function Speaking() {
     if (mode === "stage-exam") return "Bosqich imtihoni"
     if (lesson?.title) return lesson.title
     if (mode === "lesson") return "Dars"
+    if (isRolePlay) {
+      return selectedScenario?.title || "Role play"
+    }
     return "Erkin speaking"
-  }, [lesson, mode])
+  }, [lesson, mode, isRolePlay, selectedScenario])
+
+  useEffect(() => {
+    if (mode !== "free") return
+
+    async function loadScenarios() {
+      try {
+        const response = await api.get(
+          "/roleplay/api/scenarios/"
+        )
+        setScenarios(response.data)
+      } catch {
+        setScenarios([])
+      }
+    }
+
+    loadScenarios()
+  }, [mode])
 
   useEffect(() => {
     return () => {
@@ -253,6 +283,24 @@ function Speaking() {
           1,
           examQuestions.length
         ),
+      }
+    }
+
+    if (isRolePlay) {
+      const response = await api.post(
+        "/roleplay/api/start/",
+        scenarioId
+          ? { scenario: scenarioId }
+          : { situation: situation.trim() }
+      )
+
+      return {
+        sessionId: response.data.session,
+        coachInstruction:
+          response.data.coach_instruction,
+        initialPrompt:
+          "Start the role-play now with one short " +
+          "opening line in your role.",
       }
     }
 
@@ -1075,7 +1123,9 @@ ADAPTIVE LESSON OVERRIDE:
                   ? "AI bilan teacher-led dars"
                   : isAssessment
                     ? "Speaking baholash"
-                    : "Erkin mashq"}
+                    : isRolePlay
+                      ? "Vaziyatli suhbat"
+                      : "Erkin mashq"}
             </p>
           </div>
 
@@ -1177,6 +1227,22 @@ ADAPTIVE LESSON OVERRIDE:
                   tushuntirib, mashqni yana inglizchaga
                   qaytaradi.
                 </p>
+              )}
+
+              {mode === "free" && status === "idle" && (
+                <TopicPicker
+                  scenarios={scenarios}
+                  selectedScenario={selectedScenario}
+                  situation={situation}
+                  onSelect={(id) => {
+                    setScenarioId(id)
+                    setSituation("")
+                  }}
+                  onSituationChange={(text) => {
+                    setSituation(text)
+                    setScenarioId(null)
+                  }}
+                />
               )}
 
               {!isActive &&
@@ -1511,6 +1577,64 @@ function TeacherAvatar({
           <span className="h-2.5 w-2.5 rounded-full bg-white" />
         )}
       </span>
+    </div>
+  )
+}
+
+function TopicPicker({
+  scenarios,
+  selectedScenario,
+  situation,
+  onSelect,
+  onSituationChange,
+}) {
+  const topics = [
+    { id: null, title: "Erkin suhbat" },
+    ...scenarios,
+  ]
+  const selectedId = situation.trim()
+    ? undefined
+    : selectedScenario?.id || null
+
+  return (
+    <div className="relative mx-auto mt-6 max-w-2xl text-left">
+      <p className="text-sm font-bold text-[#172033]">
+        Mavzuni tanlang
+      </p>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {topics.map((topic) => (
+          <button
+            key={topic.id}
+            type="button"
+            onClick={() => onSelect(topic.id)}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+              selectedId === topic.id
+                ? "border-[#1769ff] bg-[#1769ff] text-white"
+                : "border-[#dfe5ee] bg-white text-[#526078] hover:border-[#1769ff]"
+            }`}
+          >
+            {topic.title}
+          </button>
+        ))}
+      </div>
+
+      {selectedScenario && (
+        <p className="mt-3 text-sm leading-6 text-[#707b91]">
+          {selectedScenario.description}
+        </p>
+      )}
+
+      <textarea
+        value={situation}
+        onChange={(event) =>
+          onSituationChange(event.target.value)
+        }
+        maxLength={500}
+        rows={2}
+        placeholder="Yoki o‘z mavzuingizni yozing. Masalan: Men aeroportdaman, sen pasport nazoratchisisan."
+        className="mt-4 w-full rounded-xl border border-[#dfe5ee] p-3 text-sm outline-none focus:border-[#1769ff]"
+      />
     </div>
   )
 }

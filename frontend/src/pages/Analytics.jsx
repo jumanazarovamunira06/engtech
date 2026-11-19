@@ -12,15 +12,48 @@ import {
 } from "lucide-react"
 import api from "../services/api"
 
+const PERIODS = [
+  ["daily", "Kunlik"],
+  ["weekly", "Haftalik"],
+  ["monthly", "Oylik"],
+]
+
+const PRACTICE_STATUS = {
+  growing: "O‘sishda",
+  stable: "Barqaror",
+  declining: "Pasaymoqda",
+  inactive: "Mashq qilinmagan",
+}
+
+const MISTAKES_STATUS = {
+  improving: "Tuzatilmoqda",
+  stable: "O‘zgarishsiz",
+  worsening: "Ko‘paymoqda",
+  no_data: "Ma’lumot yetarli emas",
+}
+
+const SKILLS = {
+  grammar: "Grammatika",
+  fluency: "Ravonlik",
+  vocabulary: "So‘z boyligi",
+  pronunciation: "Talaffuz",
+}
+
 function Analytics() {
   const [data, setData] = useState(null)
+  const [analysis, setAnalysis] = useState(null)
+  const [period, setPeriod] = useState("weekly")
   const [error, setError] = useState("")
 
   useEffect(() => {
     async function loadAnalytics() {
       try {
-        const response = await api.get("/analytics/dashboard/")
-        setData(response.data)
+        const [dashboardResponse, analysisResponse] = await Promise.all([
+          api.get("/analytics/dashboard/"),
+          api.get("/analytics/analysis/").catch(() => null),
+        ])
+        setData(dashboardResponse.data)
+        setAnalysis(analysisResponse?.data)
       } catch {
         setError("Statistikani yuklab bo‘lmadi.")
       }
@@ -45,6 +78,7 @@ function Analytics() {
   const dailyGoal = profile.daily_goal_minutes || 10
   const dailyMinutes = daily.minutes_practiced || 0
   const goalPercent = Math.min((dailyMinutes / dailyGoal) * 100, 100)
+  const current = analysis?.[period]
 
   return (
     <div className="min-h-screen bg-[#f5f7fb]">
@@ -106,6 +140,81 @@ function Analytics() {
             value={monthly.total_sessions || 0}
           />
         </section>
+
+        {current && (
+          <section className="mt-7 rounded-3xl border border-[#e4e7ec] bg-white p-7">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h2 className="text-2xl font-bold text-[#182033]">
+                Tahlil va tavsiyalar
+              </h2>
+
+              <div className="flex gap-2">
+                {PERIODS.map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPeriod(key)}
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold ${
+                      period === key
+                        ? "bg-[#3457d5] text-white"
+                        : "bg-[#f5f7fb] text-[#667085]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-7 grid gap-4 sm:grid-cols-2">
+              <Summary
+                label={`Mashg‘ulot: ${current.practice.current.minutes} min (oldin ${current.practice.previous.minutes} min)`}
+                value={PRACTICE_STATUS[current.practice.status]}
+              />
+              <Summary
+                label={`Xatolar: ${current.mistakes.sessions_with_mistakes} / ${current.mistakes.evaluated_sessions} sessiyada`}
+                value={MISTAKES_STATUS[current.mistakes.status]}
+              />
+            </div>
+
+            {current.scores && (
+              <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {Object.entries(SKILLS).map(([key, label]) => (
+                  <Summary
+                    key={key}
+                    label={label}
+                    value={current.scores[key]}
+                  />
+                ))}
+              </div>
+            )}
+
+            {current.mistakes.recent_mistakes.length > 0 && (
+              <div className="mt-7">
+                <h3 className="font-bold text-[#182033]">Oxirgi xatolar</h3>
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-[#667085]">
+                  {current.mistakes.recent_mistakes.map((mistake) => (
+                    <li key={mistake}>{mistake}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-7">
+              <h3 className="font-bold text-[#182033]">Tavsiyalar</h3>
+              <ul className="mt-3 space-y-3">
+                {current.recommendations.map((recommendation) => (
+                  <li
+                    key={recommendation}
+                    className="rounded-2xl bg-[#edf0ff] p-4 text-[#182033]"
+                  >
+                    {recommendation}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
 
         <section className="mt-7 grid gap-6 lg:grid-cols-2">
           <article className="rounded-3xl border border-[#e4e7ec] bg-white p-7">

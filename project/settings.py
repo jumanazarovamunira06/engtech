@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'ai_service',
     'corsheaders',
+    'roleplay',
 ]
 
 MIDDLEWARE = [
