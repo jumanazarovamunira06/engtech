@@ -85,6 +85,7 @@ function Dashboard() {
   const profile = data?.profile || {}
   const daily = data?.daily || {}
   const weekly = data?.weekly || {}
+  const monthly = data?.monthly || {}
   const lessons = curriculum?.stage?.lessons || []
   const progress = curriculum?.progress || []
 
@@ -232,17 +233,21 @@ function Dashboard() {
             value={`${profile.streak || 0} kun`}
             color="bg-orange-50 text-orange-600"
           />
-          <StatCard
-            icon={MessageCircle}
-            title="Bugungi sessiyalar"
-            value={daily.total_sessions || 0}
-            color="bg-emerald-50 text-emerald-600"
-          />
-          <StatCard
+          <PeriodStatCard
             icon={Target}
-            title="Bugungi daqiqalar"
-            value={`${daily.minutes_practiced || 0} min`}
+            title="Mashq vaqti"
             color="bg-purple-50 text-purple-600"
+            values={[daily, weekly, monthly].map(
+              (item) => `${item.minutes_practiced || 0} daq`
+            )}
+          />
+          <PeriodStatCard
+            icon={MessageCircle}
+            title="Sessiyalar"
+            color="bg-emerald-50 text-emerald-600"
+            values={[daily, weekly, monthly].map(
+              (item) => item.total_sessions || 0
+            )}
           />
         </section>
 
@@ -515,6 +520,32 @@ function StatCard({ icon: Icon, title, value, color }) {
       <p className="mt-1 text-3xl font-bold text-[#182033]">
         {value}
       </p>
+    </article>
+  )
+}
+
+// Bugun / shu hafta / shu oy jami qiymatlari bitta kartada
+function PeriodStatCard({ icon: Icon, title, values, color }) {
+  return (
+    <article className="rounded-[22px] border border-[#e5eaf2] bg-white p-6 shadow-[0_6px_22px_rgba(31,54,91,0.05)] transition hover:-translate-y-0.5 hover:border-[#cbdcff]">
+      <div
+        className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}
+      >
+        <Icon size={21} />
+      </div>
+      <p className="mt-5 text-sm font-semibold text-[#667085]">
+        {title}
+      </p>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {["Bugun", "Hafta", "Oy"].map((label, index) => (
+          <div key={label}>
+            <p className="text-xl font-bold text-[#182033]">
+              {values[index]}
+            </p>
+            <p className="text-xs text-[#98a2b3]">{label}</p>
+          </div>
+        ))}
+      </div>
     </article>
   )
 }

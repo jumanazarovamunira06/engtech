@@ -215,9 +215,9 @@ class DashboardAPIView(APIView):
             (weekly_data, week_start),
             (monthly_data, today.replace(day=1)),
         ):
-            data["minutes_practiced"] = get_practice_totals(
-                request.user, start, today
-            )["minutes"]
+            totals = get_practice_totals(request.user, start, today)
+            data["minutes_practiced"] = totals["minutes"]
+            data["total_sessions"] = totals["sessions"]
 
         for item in last_7_days:
             item["minutes"] = get_practice_totals(
