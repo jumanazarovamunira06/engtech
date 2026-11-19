@@ -234,6 +234,7 @@ media/
 
 # Database backups
 backup.json
+data.json
 
 # Lokal baza zaxira nusxalari
 backups/
