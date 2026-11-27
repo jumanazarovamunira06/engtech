@@ -114,10 +114,13 @@ class GeminiAIProvider:
     )
     MAX_HISTORY_MESSAGES = 20
     MAX_HISTORY_CHARACTERS = 12_000
-    MAX_RETRIES_PER_MODEL = 3
-    # Bitta so'rov va barcha urinishlar uchun vaqt chegarasi (soniya)
+    MAX_RETRIES_PER_MODEL = 4
+    # Bitta so'rov va barcha urinishlar uchun vaqt chegarasi (soniya).
+    # "Server band" (429/503) holatida qisqa yuklamalar o'z-o'zidan
+    # tiklanishi uchun umumiy oyna biroz kengroq (frontend 100s,
+    # gunicorn 180s ichida qoladi).
     REQUEST_TIMEOUT = 30
-    TOTAL_TIMEOUT = 60
+    TOTAL_TIMEOUT = 80
 
     def __init__(self):
         self.client = genai.Client(
