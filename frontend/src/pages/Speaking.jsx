@@ -1153,11 +1153,8 @@ function Speaking() {
       setResult(response.data)
       setStatus("completed")
 
-      if (
-        mode === "lesson" ||
-        mode === "free" ||
-        mode === "grammar"
-      ) {
+      // Grammatika mashqi alohida bo'lim: umumiy baho chiqarilmaydi
+      if (mode === "lesson" || mode === "free") {
         await loadSessionFeedback(
           response.data.feedback_created
         )
@@ -1966,14 +1963,16 @@ function ResultPanel({
   onRetryFeedback,
 }) {
   const lessonResult = result.lesson_result
+  const isGrammar = mode === "grammar"
   const scoreSource =
     mode === "placement" || mode === "stage-exam"
       ? result
-      : feedback
+      : isGrammar
+        ? null
+        : feedback
   const taskResults = lessonResult?.tasks || []
   const feedbackUnavailable =
-    (mode === "lesson" || mode === "free" || mode === "grammar") &&
-    !feedback
+    (mode === "lesson" || mode === "free") && !feedback
   // Bosqichli dars baholashi tafsilotlari
   const details =
     feedback?.details?.understanding_score !== undefined
@@ -1994,17 +1993,23 @@ function ResultPanel({
                 ? result.passed
                   ? "Imtihondan o‘tdingiz"
                   : "Yana mashq kerak"
-                : lessonResult?.lesson_complete === false
-                  ? "Dars to‘liq yakunlanmadi"
-                  : lessonResult?.progress?.status ===
-                      "mastered"
-                    ? "Dars o‘zlashtirildi"
-                    : "Natijangiz tayyor"}
+                : isGrammar
+                  ? "Zo‘r mashq bo‘ldi!"
+                  : lessonResult?.lesson_complete === false
+                    ? "Dars to‘liq yakunlanmadi"
+                    : lessonResult?.progress?.status ===
+                        "mastered"
+                      ? "Dars o‘zlashtirildi"
+                      : "Natijangiz tayyor"}
           </h2>
           <p className="mt-2 max-w-2xl leading-7 text-[#667085]">
-            {scoreSource?.feedback ||
-              feedback?.feedback ||
-              "Natijalar quyida ko‘rsatilgan."}
+            {isGrammar
+              ? "Gapirib mashq qildingiz — eng muhimi shu. Yana " +
+                "mashq qilsangiz, bu grammatika og‘zaki nutqingizda " +
+                "mustahkamlanadi."
+              : scoreSource?.feedback ||
+                feedback?.feedback ||
+                "Natijalar quyida ko‘rsatilgan."}
           </p>
         </div>
 

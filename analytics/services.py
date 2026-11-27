@@ -66,12 +66,13 @@ def get_practice_totals(user, start, end):
         user=user,
         date__range=[start, end],
     )
-    # Yakunlanmagan, lekin vaqti saqlangan sessiyalar ham kiradi
+    # Yakunlanmagan, lekin vaqti saqlangan sessiyalar ham kiradi.
+    # Grammatika mashqi alohida bo'lim — umumiy statistikaga kirmaydi.
     sessions = SpeakingSession.objects.filter(
         user=user,
         duration__gt=0,
         started_at__date__range=[start, end],
-    )
+    ).exclude(session_type="grammar")
 
     seconds = 0
     speaking_seconds = 0
@@ -118,6 +119,7 @@ def get_feedbacks(user, start, end):
             session__user=user,
             session__ended_at__date__range=[start, end],
         )
+        .exclude(session__session_type="grammar")
         .select_related("session")
         .order_by("session__ended_at", "id")
     )
@@ -447,7 +449,7 @@ def build_usage(user, period):
         user=user,
         duration__gt=0,
         started_at__date__range=[start, end],
-    )
+    ).exclude(session_type="grammar")
 
     for session in sessions:
         started = timezone.localtime(session.started_at)

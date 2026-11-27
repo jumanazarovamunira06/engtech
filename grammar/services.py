@@ -14,7 +14,7 @@ def start_grammar_speaking(user, topic):
         user=user,
         daily_practice=daily_practice,
         title=f"Grammatika: {topic.title}",
-        session_type="practice",
+        session_type="grammar",
     )
 
     return session

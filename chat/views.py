@@ -60,10 +60,14 @@ class SpeakingSessionListCreateAPIView(
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return SpeakingSession.objects.filter(
-            user=self.request.user
-        ).order_by("-started_at")
-        
+        return (
+            SpeakingSession.objects.filter(
+                user=self.request.user
+            )
+            .exclude(session_type="grammar")
+            .order_by("-started_at")
+        )
+
     def perform_create(self, serializer):
         lesson = serializer.validated_data.get("lesson")
 
@@ -400,14 +404,24 @@ class FinishSpeakingSessionAPIView(APIView):
                     update_fields=["updated_at"]
                 )
 
+            # Grammatika mashqi alohida bo'lim: umumiy natijalarga
+            # (XP, statistika, baholar) qo'shilmaydi.
+            is_grammar = session.session_type == "grammar"
+
             analytics_result = (
-                update_session_analytics(session)
+                {
+                    "xp_earned": 0,
+                    "interaction_count": 0,
+                    "minutes_practiced": 0,
+                }
+                if is_grammar
+                else update_session_analytics(session)
             )
 
         feedback_created = False
         feedback = None
 
-        if has_session_activity:
+        if has_session_activity and not is_grammar:
             try:
                 feedback = create_session_feedback(
                     session
@@ -819,6 +833,7 @@ class DailyPracticeHistoryListAPIView(
     def get_queryset(self):
         sessions = (
             SpeakingSession.objects
+            .exclude(session_type="grammar")
             .select_related("lesson")
             .prefetch_related("feedbacks")
             .order_by("started_at")
@@ -848,6 +863,7 @@ class DailyPracticeHistoryDetailAPIView(
     def get_queryset(self):
         sessions = (
             SpeakingSession.objects
+            .exclude(session_type="grammar")
             .select_related("lesson")
             .prefetch_related(
                 "messages",

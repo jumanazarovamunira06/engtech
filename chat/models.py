@@ -44,6 +44,7 @@ class SpeakingSession(models.Model):
     SESSION_TYPES = [
         ("assessment", "Assessment"),
         ("practice", "Practice"),
+        ("grammar", "Grammar"),
     ]
 
     STATUS_CHOICES = [
