@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import {
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   LoaderCircle,
   SpellCheck,
@@ -13,6 +14,7 @@ import api from "../services/api"
 function Grammar() {
   const [data, setData] = useState(null)
   const [error, setError] = useState("")
+  const [openId, setOpenId] = useState(null)
 
   useEffect(() => {
     api
@@ -22,6 +24,10 @@ function Grammar() {
   }, [])
 
   const target = data?.target_correct || 5
+
+  function toggle(id) {
+    setOpenId((current) => (current === id ? null : id))
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] pb-24 text-[#172033] lg:pb-0">
@@ -36,7 +42,7 @@ function Grammar() {
             <div>
               <h1 className="text-xl font-bold">Grammatika</h1>
               <p className="hidden text-sm text-[#7b8498] sm:block">
-                Har bir mavzuni gap tuzib mashq qiling
+                Darajani tanlang, mavzular ichida ochiladi
               </p>
             </div>
           </div>
@@ -61,39 +67,95 @@ function Grammar() {
           {data && (
             <div className="space-y-4">
               <p className="max-w-2xl leading-7 text-[#667085]">
-                Mavzuni tanlang, qoidani hayotiy misollar bilan
-                o‘rganing va kamida {target} ta gap tuzing. Barcha
-                mavzular ochiq — xohlagan tartibda mashq qiling.
+                Darajani bosib oching, mavzuni tanlang va kamida{" "}
+                {target} ta gap tuzing. Barcha darajalar ochiq —
+                xohlagan tartibda mashq qiling.
               </p>
 
-              {data.levels.map((level) => (
-                <section key={level.id}>
-                  <div className="mt-4 flex items-baseline gap-3">
-                    <h2 className="text-lg font-bold">{level.name}</h2>
-                    <span className="text-sm text-[#98a2b3]">
-                      {level.topics.length} ta mavzu
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-sm text-[#667085]">
-                    {level.description}
-                  </p>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {level.topics.map((topic) => (
-                      <TopicCard
-                        key={topic.id}
-                        topic={topic}
-                        target={target}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
+              <div className="space-y-3">
+                {data.levels.map((level) => (
+                  <LevelSection
+                    key={level.id}
+                    level={level}
+                    target={target}
+                    open={openId === level.id}
+                    onToggle={() => toggle(level.id)}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </main>
       </div>
     </div>
+  )
+}
+
+function LevelSection({ level, target, open, onToggle }) {
+  const total = level.topics.length
+  const done = level.topics.filter(
+    (topic) => topic.correct_count >= target
+  ).length
+
+  return (
+    <section className="overflow-hidden rounded-[18px] border border-[#e5eaf2] bg-white shadow-[0_6px_22px_rgba(31,54,91,0.04)]">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-[#f7f9fd] sm:px-6"
+      >
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold transition ${
+            open
+              ? "bg-[#1769ff] text-white"
+              : "bg-[#eef3ff] text-[#1769ff]"
+          }`}
+        >
+          {level.number}
+        </span>
+
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-baseline gap-x-2.5">
+            <span className="text-lg font-bold">{level.name}</span>
+            <span className="text-sm text-[#98a2b3]">
+              {total} ta mavzu
+            </span>
+          </span>
+          <span className="mt-0.5 block truncate text-sm text-[#667085]">
+            {level.description}
+          </span>
+        </span>
+
+        <span className="hidden shrink-0 items-center gap-1.5 text-sm font-semibold text-[#667085] sm:flex">
+          {done > 0 && (
+            <CheckCircle2 size={16} className="text-emerald-600" />
+          )}
+          {done}/{total}
+        </span>
+
+        <ChevronDown
+          size={20}
+          className={`shrink-0 text-[#98a2b3] transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="border-t border-[#eef1f6] px-5 pb-5 pt-4 sm:px-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {level.topics.map((topic) => (
+              <TopicCard
+                key={topic.id}
+                topic={topic}
+                target={target}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -104,7 +166,7 @@ function TopicCard({ topic, target }) {
   return (
     <Link
       to={`/grammar/${topic.id}`}
-      className="group flex flex-col rounded-[18px] border border-[#e5eaf2] bg-white p-5 shadow-[0_6px_22px_rgba(31,54,91,0.04)] transition hover:-translate-y-0.5 hover:border-[#cbdcff]"
+      className="group flex flex-col rounded-[16px] border border-[#e5eaf2] bg-[#fbfcfe] p-5 transition hover:-translate-y-0.5 hover:border-[#cbdcff] hover:bg-white"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="font-bold leading-6">{topic.title}</p>
