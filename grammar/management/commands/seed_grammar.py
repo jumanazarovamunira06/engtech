@@ -413,9 +413,554 @@ ELEMENTARY = [
 ]
 
 
+PRE_INTERMEDIATE = [
+    topic(
+        1, "Present Perfect vs Past Simple",
+        "Aniq vaqt bo‘lsa Past Simple, bo‘lmasa Present Perfect",
+        "I have seen it · I saw it yesterday",
+        "Aniq o‘tgan vaqt aytilsa (yesterday, in 2020) Past Simple: "
+        "“I saw him yesterday.” Vaqt aytilmasa yoki natijasi hozir "
+        "muhim bo‘lsa Present Perfect: “I have seen that film.”",
+        [
+            ex("I have been to Dubai.", "Men Dubayda bo‘lganman.", "Tajriba haqida"),
+            ex("I went to Dubai last year.", "O‘tgan yili Dubayga bordim.", "Aniq vaqt bilan"),
+            ex("She has lost her keys.", "U kalitini yo‘qotib qo‘ydi.", "Hozirgi natija"),
+        ],
+    ),
+    topic(
+        2, "Present Perfect Continuous",
+        "Qancha vaqtdan beri davom etayotgan ish",
+        "have / has been + fe’l-ing",
+        "Biror ish o‘tmishda boshlanib hozir ham davom etayotganini "
+        "yoki yaqqol natijasini bildiradi: “I have been working all "
+        "day.” Ko‘pincha 'for' va 'since' bilan keladi.",
+        [
+            ex("I have been studying English for two years.", "Men ikki yildan beri ingliz tili o‘rganyapman.", "Davomiylik"),
+            ex("She has been waiting since morning.", "U ertalabdan beri kutyapti.", "Qachondan beri"),
+            ex("Why are you tired? I have been running.", "Nega charchagansan? Yugurgandim.", "Sababni tushuntirish"),
+        ],
+    ),
+    topic(
+        3, "Used to — o‘tmishdagi odat",
+        "Ilgari qilardim, endi yo‘q",
+        "used to + fe’l (I used to live there)",
+        "Ilgari odat bo‘lgan, lekin hozir yo‘q ishlar uchun 'used "
+        "to': “I used to smoke.” — “Ilgari chekardim.” Bolalik, "
+        "o‘tmish haqida gapirganda juda qulay.",
+        [
+            ex("I used to play football every day.", "Ilgari har kuni futbol o‘ynardim.", "Bolalik haqida"),
+            ex("She used to live in a village.", "U ilgari qishloqda yashardi.", "O‘tmish haqida"),
+            ex("We didn't use to have a car.", "Bizda ilgari mashina yo‘q edi.", "Inkor"),
+        ],
+    ),
+    topic(
+        4, "First Conditional — real shart",
+        "Agar ... bo‘lsa, ... bo‘ladi (kelajak)",
+        "If + present simple, will + fe’l",
+        "Kelajakda yuz berishi mumkin bo‘lgan real shart uchun: “If "
+        "it rains, I will stay home.” Shart qismi present, natija "
+        "qismi 'will'. Reja va ogohlantirishda kerak.",
+        [
+            ex("If you study, you will pass the exam.", "Agar o‘qisang, imtihondan o‘tasan.", "Maslahat"),
+            ex("If it rains, we will stay home.", "Yomg‘ir yog‘sa, uyda qolamiz.", "Reja"),
+            ex("I will call you if I am late.", "Kechiksam, qo‘ng‘iroq qilaman.", "Va’da"),
+        ],
+    ),
+    topic(
+        5, "Second Conditional — xayoliy shart",
+        "Agar ... bo‘lganimda (haqiqiy emas)",
+        "If + past simple, would + fe’l",
+        "Hozirgi haqiqatga zid yoki ehtimoli kam xayoliy holat: “If "
+        "I were rich, I would travel.” — “Boy bo‘lganimda, sayohat "
+        "qilardim.” Orzu, taxmin, maslahat berishda ishlatiladi.",
+        [
+            ex("If I had time, I would help you.", "Vaqtim bo‘lganda, yordam berardim.", "Xayoliy holat"),
+            ex("If I were you, I would rest.", "Sening o‘rningda bo‘lsam, dam olardim.", "Maslahat"),
+            ex("What would you do if you won?", "Yutib olsang, nima qilarding?", "Savol"),
+        ],
+    ),
+    topic(
+        6, "Should / must / have to — majburiyat",
+        "Maslahat va majburiyat darajalari",
+        "should (maslahat) · must / have to (majburiyat)",
+        "'should' — maslahat (kerak): “You should rest.” 'must' va "
+        "'have to' — kuchli majburiyat (shart): “I have to work.” "
+        "Inkor 'mustn't' — taqiq, 'don't have to' — shart emas.",
+        [
+            ex("You should see a doctor.", "Shifokorga ko‘rinishing kerak.", "Maslahat"),
+            ex("I have to wake up early.", "Erta turishim shart.", "Majburiyat"),
+            ex("You mustn't be late.", "Kechikmaslik kerak.", "Taqiq"),
+        ],
+    ),
+    topic(
+        7, "will / going to / present continuous — kelajak",
+        "Qaysi kelajak qachon ishlatiladi",
+        "will (qaror/taxmin) · going to (reja) · present continuous (kelishilgan)",
+        "'will' — gapirayotganda qilingan qaror yoki taxmin; 'going "
+        "to' — oldindan o‘ylangan reja; present continuous — aniq "
+        "kelishilgan ish: “I am meeting him at five.”",
+        [
+            ex("I think it will be sunny.", "Menimcha, quyoshli bo‘ladi.", "Taxmin"),
+            ex("I am going to start a course.", "Kurs boshlamoqchiman.", "Reja"),
+            ex("I am seeing the dentist tomorrow.", "Ertaga tish shifokoriga boraman.", "Kelishilgan uchrashuv"),
+        ],
+    ),
+    topic(
+        8, "Quantifiers — a few / a little / too / enough",
+        "Miqdor darajalarini aytish",
+        "a few (sanaladigan) · a little (sanalmaydigan) · too much · enough",
+        "'a few' sanaladigan (a few friends), 'a little' "
+        "sanalmaydigan (a little money). 'too' — haddan ziyod (too "
+        "expensive), 'enough' — yetarli (enough time).",
+        [
+            ex("I have a little free time.", "Bir oz bo‘sh vaqtim bor.", "Vaqt haqida"),
+            ex("This is too expensive.", "Bu juda qimmat.", "Do‘konda"),
+            ex("We don't have enough chairs.", "Yetarli stul yo‘q.", "Kamchilik"),
+        ],
+    ),
+    topic(
+        9, "Relative clauses — who / which / that",
+        "Qaysi odam yoki narsa ekanini aniqlaydi",
+        "who (odam) · which (narsa) · that (ikkalasi)",
+        "Gap ichida odam yoki narsani tasvirlaydi: who (odam), "
+        "which (narsa), that (ikkalasiga ham). “The man who lives "
+        "here is a doctor.” Narsani aniqroq aytishda kerak.",
+        [
+            ex("This is the book that I like.", "Bu men yoqtiradigan kitob.", "Narsa haqida"),
+            ex("She is the woman who helped me.", "U menga yordam bergan ayol.", "Odam haqida"),
+            ex("I bought a phone which has a good camera.", "Yaxshi kamerali telefon oldim.", "Xarid"),
+        ],
+    ),
+    topic(
+        10, "Past Continuous — o‘tmishda davom etgan ish",
+        "Bir ish davom etayotganda boshqa ish bo‘ldi",
+        "was / were + fe’l-ing (while / when)",
+        "O‘tmishda bir vaqtda davom etayotgan ish uchun: “I was "
+        "cooking when he called.” — “U qo‘ng‘iroq qilganda ovqat "
+        "pishirayotgandim.” Uzoq ish — was/were -ing, qisqasi — "
+        "past simple.",
+        [
+            ex("I was sleeping when you called.", "Qo‘ng‘iroq qilganingda uxlayotgandim.", "Voqea"),
+            ex("They were watching TV all evening.", "Ular kechqurun bo‘yi televizor ko‘rishdi.", "Davomiy ish"),
+            ex("While I was walking, it started to rain.", "Men yurib ketayotganimda yomg‘ir boshlandi.", "Ikki ish"),
+        ],
+    ),
+]
+
+
+INTERMEDIATE = [
+    topic(
+        1, "Present Perfect — for / since",
+        "Qancha vaqtdan beri davom etayotganini aytish",
+        "for + davomiylik · since + boshlanish nuqtasi",
+        "'for' — qancha muddat (for three years), 'since' — qachondan "
+        "beri (since 2020). “I have lived here for five years.” "
+        "Hozir ham davom etayotgan holat haqida.",
+        [
+            ex("I have known her for ten years.", "Men uni o‘n yildan beri bilaman.", "Tanishlik"),
+            ex("He has worked here since 2019.", "U 2019 yildan beri shu yerda ishlaydi.", "Ish tajribasi"),
+            ex("We have been friends since childhood.", "Biz bolalikdan beri do‘stmiz.", "Do‘stlik"),
+        ],
+    ),
+    topic(
+        2, "Past Perfect — had + 3-shakl",
+        "O‘tmishdan oldingi o‘tmish",
+        "had + past participle (I had finished)",
+        "O‘tmishdagi bir ishdan oldin bo‘lgan boshqa ish uchun: "
+        "“When I arrived, the train had already left.” — “Men "
+        "yetganimda poyezd allaqachon ketgan edi.”",
+        [
+            ex("She had left before I called.", "Men qo‘ng‘iroq qilishimdan oldin u ketgan edi.", "Ketma-ketlik"),
+            ex("I had never seen snow before that.", "Bungacha hech qachon qor ko‘rmagandim.", "Tajriba"),
+            ex("They had eaten when we arrived.", "Biz kelganimizda ular ovqatlangan edi.", "Voqea tartibi"),
+        ],
+    ),
+    topic(
+        3, "Reported speech — gapni yetkazish",
+        "Birov aytgan gapni qayta aytish",
+        "say / tell + zamon bir qadam orqaga",
+        "Birovning gapini yetkazganda zamon bir qadam orqaga suriladi: "
+        "“I am tired” → “He said he was tired.” Ish, suhbatni "
+        "boshqalarga aytishda kerak.",
+        [
+            ex("He said he was busy.", "U band ekanini aytdi.", "Gapni yetkazish"),
+            ex("She told me she would come.", "U kelishini aytdi.", "Va’dani yetkazish"),
+            ex("They said they had finished.", "Ular tugatganini aytishdi.", "Natijani aytish"),
+        ],
+    ),
+    topic(
+        4, "Passive voice — majhul nisbat",
+        "Kim qilgani emas, ish o‘zi muhim",
+        "be + past participle (is made / was built)",
+        "Ishni kim bajargani noma’lum yoki muhim bo‘lmaganda: “English "
+        "is spoken here.” — “Bu yerda inglizcha gapiriladi.” Fe’l "
+        "'be' + 3-shaklda bo‘ladi.",
+        [
+            ex("This house was built in 1990.", "Bu uy 1990 yilda qurilgan.", "Tarix"),
+            ex("Coffee is grown in Brazil.", "Kofe Braziliyada yetishtiriladi.", "Umumiy fakt"),
+            ex("My car was stolen yesterday.", "Mashinam kecha o‘g‘irlandi.", "Voqea"),
+        ],
+    ),
+    topic(
+        5, "Third Conditional — o‘tmishdagi afsus",
+        "Agar ... qilganimda edi (bo‘lmagan ish)",
+        "If + had + 3-shakl, would have + 3-shakl",
+        "O‘tmishda bo‘lmagan ish haqida afsus yoki taxmin: “If I had "
+        "studied, I would have passed.” — “O‘qiganimda, o‘tgan "
+        "bo‘lardim.” Endi o‘zgartirib bo‘lmaydigan holat.",
+        [
+            ex("If I had known, I would have helped.", "Bilganimda, yordam bergan bo‘lardim.", "Afsus"),
+            ex("She would have come if you had invited her.", "Taklif qilganingda, u kelgan bo‘lardi.", "Taxmin"),
+            ex("If we had left earlier, we wouldn't have missed it.", "Ertaroq chiqqanimizda, kechikmasdik.", "O‘tmish tahlili"),
+        ],
+    ),
+    topic(
+        6, "Modals of deduction — taxmin",
+        "Ishonch darajasiga ko‘ra taxmin",
+        "must be (ishonch) · might be (ehtimol) · can't be (imkonsiz)",
+        "Taxminni ishonch darajasiga qarab aytadi: 'must be' — "
+        "deyarli aniq (U uyda bo‘lsa kerak), 'might/could be' — "
+        "ehtimol, 'can't be' — bo‘lishi mumkin emas.",
+        [
+            ex("He must be tired after work.", "Ishdan keyin u charchagan bo‘lsa kerak.", "Ishonchli taxmin"),
+            ex("She might be at home.", "U uyda bo‘lishi mumkin.", "Ehtimol"),
+            ex("That can't be true.", "Bu rost bo‘lishi mumkin emas.", "Rad etish"),
+        ],
+    ),
+    topic(
+        7, "Question tags — ...shundaymi?",
+        "Gap oxiridagi kichik savol",
+        "You are tired, aren't you? · He works, doesn't he?",
+        "Gap oxiriga qo‘shiladigan kichik savol, tasdiq so‘rash "
+        "uchun: “It's cold, isn't it?” Tasdiq gapdan keyin inkor "
+        "tag, inkordan keyin tasdiq tag keladi.",
+        [
+            ex("You are from Tashkent, aren't you?", "Siz Toshkentdansiz, shundaymi?", "Tasdiq so‘rash"),
+            ex("She doesn't eat meat, does she?", "U go‘sht yemaydi, shundaymi?", "Aniqlashtirish"),
+            ex("It's a nice day, isn't it?", "Kun yaxshi, shundaymi?", "Suhbat boshlash"),
+        ],
+    ),
+    topic(
+        8, "so / such / too / enough — daraja",
+        "Natija va darajani kuchaytirish",
+        "so + sifat · such + ot · too + sifat · sifat + enough",
+        "'so' sifat bilan (so hot), 'such' ot bilan (such a nice "
+        "day). 'too' — haddan ortiq (too late), 'enough' — yetarli "
+        "(old enough). Fikrni kuchaytirishda kerak.",
+        [
+            ex("It was so cold that I stayed home.", "Shunchalik sovuq ediki, uyda qoldim.", "Natija"),
+            ex("It's such a good idea.", "Bu shunday ajoyib fikr.", "Maqtash"),
+            ex("I am old enough to drive.", "Men haydashga yetarli yoshdaman.", "Imkoniyat"),
+        ],
+    ),
+    topic(
+        9, "Wish — afsus va orzu",
+        "Koshki ... bo‘lsa / bo‘lganda",
+        "I wish + past (hozir) · I wish + had (o‘tmish)",
+        "Hozirgi holatga afsus: “I wish I had more time.” — “Koshki "
+        "ko‘proq vaqtim bo‘lsa.” O‘tmishga afsus: “I wish I had "
+        "studied.” — “Koshki o‘qiganimda.”",
+        [
+            ex("I wish I could speak French.", "Koshki fransuzcha gapira olsam.", "Orzu"),
+            ex("I wish it wasn't raining.", "Koshki yomg‘ir yog‘masa.", "Hozirgi afsus"),
+            ex("I wish I had saved money.", "Koshki pul yiqqan bo‘lsam.", "O‘tmish afsusi"),
+        ],
+    ),
+    topic(
+        10, "Gerunds & infinitives — -ing yoki to",
+        "Fe’ldan keyin qaysi shakl keladi",
+        "enjoy / like + -ing · want / decide + to + fe’l",
+        "Ba’zi fe’llardan keyin -ing: enjoy, finish, avoid (I "
+        "enjoy reading). Ba’zilaridan keyin 'to': want, decide, "
+        "hope (I want to go). Ularni yodlab borish kerak.",
+        [
+            ex("I enjoy cooking.", "Men ovqat pishirishni yoqtiraman.", "Qiziqish"),
+            ex("She decided to move abroad.", "U chet elga ko‘chishga qaror qildi.", "Qaror"),
+            ex("I am thinking of starting a business.", "Biznes boshlashni o‘ylayapman.", "Reja"),
+        ],
+    ),
+]
+
+
+UPPER_INTERMEDIATE = [
+    topic(
+        1, "Mixed conditionals — aralash shart",
+        "O‘tmish shart, hozirgi natija (yoki aksincha)",
+        "If + had + 3-shakl, would + fe’l (hozir)",
+        "O‘tmishdagi shart hozirgi natijaga bog‘lanadi: “If I had "
+        "studied medicine, I would be a doctor now.” — “Tibbiyotni "
+        "o‘qiganimda, hozir shifokor bo‘lardim.”",
+        [
+            ex("If I had saved money, I would be rich now.", "Pul yiqqanimda, hozir boy bo‘lardim.", "O‘tmish → hozir"),
+            ex("If I were more careful, I wouldn't have lost it.", "Ehtiyotkorroq bo‘lganimda, yo‘qotmasdim.", "Hozirgi xususiyat → o‘tmish"),
+            ex("If she had slept, she wouldn't be tired now.", "Uxlaganda, hozir charchamagan bo‘lardi.", "Natija"),
+        ],
+    ),
+    topic(
+        2, "Reported speech — savol va buyruq",
+        "Savol va buyruqni yetkazish",
+        "asked + if/whether · told + to + fe’l",
+        "Savolni yetkazganda 'if/whether' va to‘g‘ri tartib: “He "
+        "asked if I was ready.” Buyruqni: 'told/asked + to': “She "
+        "told me to wait.”",
+        [
+            ex("He asked where I lived.", "U qayerda yashashimni so‘radi.", "Savolni yetkazish"),
+            ex("She asked if I had finished.", "U tugatganimni so‘radi.", "Ha/yo‘q savoli"),
+            ex("The teacher told us to be quiet.", "O‘qituvchi bizga jim bo‘lishni aytdi.", "Buyruqni yetkazish"),
+        ],
+    ),
+    topic(
+        3, "Past modals — should have / could have",
+        "O‘tmishdagi afsus va tanqid",
+        "should have / could have / must have + 3-shakl",
+        "O‘tmish haqida: 'should have' — qilish kerak edi (afsus), "
+        "'could have' — qila olardi, 'must have' — qilgan bo‘lsa "
+        "kerak (taxmin). “You should have called.”",
+        [
+            ex("You should have told me.", "Menga aytishing kerak edi.", "Yumshoq tanqid"),
+            ex("He must have forgotten.", "U unutgan bo‘lsa kerak.", "Taxmin"),
+            ex("I could have helped you.", "Men senga yordam bera olardim.", "Imkoniyat"),
+        ],
+    ),
+    topic(
+        4, "Causative — have / get something done",
+        "Ishni boshqaga qildirish",
+        "have / get + narsa + 3-shakl",
+        "Ishni o‘zing emas, boshqa odam qilsa: “I had my car "
+        "repaired.” — “Mashinamni tuzattirdim.” (o‘zim emas, usta). "
+        "Xizmat haqida gapirganda kerak.",
+        [
+            ex("I had my hair cut yesterday.", "Kecha sochimni oldirdim.", "Xizmat"),
+            ex("We are getting our house painted.", "Uyimizni bo‘yattiryapmiz.", "Ta’mirlash"),
+            ex("She had her phone fixed.", "U telefonini tuzattirdi.", "Ta’mir"),
+        ],
+    ),
+    topic(
+        5, "Wish / if only — o‘tmish afsusi",
+        "Koshki shunday qilmaganimda",
+        "I wish / if only + had + 3-shakl",
+        "Kuchli afsus bildirish uchun 'if only': “If only I had "
+        "listened!” — “Koshki quloq solganimda!” O‘tmishdagi "
+        "qarorlarga afsuslanishda ishlatiladi.",
+        [
+            ex("If only I had studied harder.", "Koshki ko‘proq o‘qiganimda.", "Afsus"),
+            ex("I wish I hadn't said that.", "Koshki buni aytmaganimda.", "Pushaymon"),
+            ex("If only we had more time.", "Koshki ko‘proq vaqtimiz bo‘lsa.", "Istak"),
+        ],
+    ),
+    topic(
+        6, "Linking words — although / despite / however",
+        "Zidlikni bog‘lash",
+        "although + gap · despite + ot/-ing · however (alohida)",
+        "Qarama-qarshi fikrni bog‘laydi: 'although' gap bilan "
+        "(although it was cold), 'despite/in spite of' ot bilan "
+        "(despite the rain), 'however' alohida gapda. Fikrni "
+        "nozik ifodalashda kerak.",
+        [
+            ex("Although it was late, we continued.", "Kech bo‘lsa-da, davom etdik.", "Zidlik"),
+            ex("Despite the rain, we went out.", "Yomg‘irga qaramay, chiqdik.", "Qarshilik"),
+            ex("The plan was good. However, it failed.", "Reja yaxshi edi. Ammo barbod bo‘ldi.", "Qarshi fikr"),
+        ],
+    ),
+    topic(
+        7, "Articles — the / zero article",
+        "Qachon 'the', qachon artikl yo‘q",
+        "the (aniq) · zero (umumiy ko‘plik / mavhum)",
+        "'the' — aniq, gapiruvchi va tinglovchi biladigan narsa "
+        "(the sun, the book I read). Umumiy ko‘plik yoki mavhum "
+        "tushuncha oldiga artikl qo‘yilmaydi: “Dogs are loyal.”, "
+        "“Life is short.”",
+        [
+            ex("The book on the table is mine.", "Stol ustidagi kitob meniki.", "Aniq narsa"),
+            ex("Dogs are loyal animals.", "Itlar sodiq hayvonlar.", "Umumiy ko‘plik"),
+            ex("Honesty is important.", "Halollik muhim.", "Mavhum tushuncha"),
+        ],
+    ),
+    topic(
+        8, "stop / remember + -ing yoki to",
+        "Ma’no o‘zgaradigan fe’llar",
+        "stop doing ≠ stop to do · remember doing ≠ remember to do",
+        "Ba’zi fe’llarda -ing va 'to' ma’noni o‘zgartiradi: “I "
+        "stopped smoking” (tashladim) ≠ “I stopped to smoke” "
+        "(chekish uchun to‘xtadim). “Remember to lock the door” "
+        "(unutma) ≠ “I remember locking it” (qilganimni eslayman).",
+        [
+            ex("I stopped eating sugar.", "Shakar yeyishni tashladim.", "Odatni tashlash"),
+            ex("Remember to call your mother.", "Onangga qo‘ng‘iroq qilishni unutma.", "Eslatma"),
+            ex("I will never forget meeting you.", "Siz bilan tanishganimni hech unutmayman.", "Xotira"),
+        ],
+    ),
+    topic(
+        9, "Future perfect & continuous",
+        "Kelajakdagi muayyan paytga ish",
+        "will have + 3-shakl · will be + -ing",
+        "Future continuous — kelajakda davom etayotgan ish: “This "
+        "time tomorrow I will be flying.” Future perfect — kelajakdagi "
+        "paytga tugagan ish: “By 2030 I will have graduated.”",
+        [
+            ex("This time next week I will be resting.", "Keyingi hafta shu payt dam olayotgan bo‘laman.", "Kelajak reja"),
+            ex("By Friday I will have finished the project.", "Juma kungacha loyihani tugatgan bo‘laman.", "Muddat"),
+            ex("They will be waiting for us.", "Ular bizni kutayotgan bo‘lishadi.", "Taxmin"),
+        ],
+    ),
+    topic(
+        10, "Inversion — hardly / never / not only",
+        "Ta’kid uchun teskari tartib",
+        "Never have I ... · Not only did he ...",
+        "Kuchli ta’kid uchun inkor so‘z gap boshiga chiqadi va "
+        "tartib teskari bo‘ladi: “Never have I seen such a thing.” "
+        "Rasmiy va kuchli ohangda ishlatiladi.",
+        [
+            ex("Never have I been so happy.", "Men hech qachon bunchalik baxtli bo‘lmaganman.", "Kuchli ta’kid"),
+            ex("Not only is he smart, but he is kind.", "U nafaqat aqlli, balki mehribon ham.", "Qo‘shimcha"),
+            ex("Hardly had I arrived when it started.", "Endi yetib kelgandim, u boshlandi.", "Ketma-ketlik"),
+        ],
+    ),
+]
+
+
+ADVANCED = [
+    topic(
+        1, "Cleft sentences — ta’kidli gaplar",
+        "Gapning bir qismini alohida ajratib ta’kidlash",
+        "It is ... that ... · What I need is ...",
+        "Gapdagi muhim qismni ajratib ko‘rsatish uchun: “It was "
+        "Ali who called.” (aynan Ali), “What I need is rest.” "
+        "(menga keragi — dam). Fikrni ta’kidlashda kuchli vosita.",
+        [
+            ex("It was you who helped me.", "Menga aynan sen yordam berding.", "Ta’kidlash"),
+            ex("What I really want is peace.", "Menga chindan kerak bo‘lgani — tinchlik.", "Istakni ta’kidlash"),
+            ex("It is practice that makes you fluent.", "Ravon qiladigan narsa — mashq.", "Asosiy fikr"),
+        ],
+    ),
+    topic(
+        2, "Advanced conditionals — unless / provided",
+        "Shartning turli ifodalari",
+        "unless (agar ...masa) · provided that · as long as",
+        "'unless' = if not (agar ...masa): “I won't go unless you "
+        "come.” 'provided that / as long as' — shart bilan "
+        "(...sa, bo‘ladi): “You can stay as long as you are quiet.”",
+        [
+            ex("I won't help unless you ask.", "So‘ramasang, yordam bermayman.", "Shart"),
+            ex("You can come provided that you are on time.", "Vaqtida kelsang, kelishing mumkin.", "Ruxsat sharti"),
+            ex("It's fine as long as everyone agrees.", "Hamma rozi bo‘lsa, yaxshi.", "Kelishuv"),
+        ],
+    ),
+    topic(
+        3, "Participle clauses — qisqartirilgan gaplar",
+        "Gapni -ing yoki -ed bilan qisqartirish",
+        "Feeling tired, I went to bed · Built in 1900, it ...",
+        "Ikki gapni qisqartirib birlashtiradi: “Because I felt "
+        "tired, I slept” → “Feeling tired, I slept.” Rasmiy va "
+        "yozma uslubda ixcham ifoda beradi.",
+        [
+            ex("Opening the door, she saw a letter.", "Eshikni ochib, u xat ko‘rdi.", "Bir vaqtdagi ish"),
+            ex("Written in a hurry, the report had errors.", "Shoshib yozilgani uchun hisobotda xatolar bor edi.", "Sabab"),
+            ex("Not knowing the way, we asked for help.", "Yo‘lni bilmaganimiz uchun yordam so‘radik.", "Vaziyat"),
+        ],
+    ),
+    topic(
+        4, "Advanced passive — is said to ...",
+        "Rasmiy, manbasiz xabar berish",
+        "It is said that ... · He is believed to ...",
+        "Umumiy fikr yoki xabarni manbasiz, rasmiy aytish: “He is "
+        "said to be very rich.” — “Uni juda boy deyishadi.” Yangilik "
+        "va rasmiy matnlarda ko‘p uchraydi.",
+        [
+            ex("He is believed to be innocent.", "Uni aybsiz deb hisoblashadi.", "Rasmiy fikr"),
+            ex("The company is said to be growing.", "Kompaniya o‘smoqda deyishadi.", "Xabar"),
+            ex("She is thought to have left the country.", "U mamlakatni tark etgan deb o‘ylashadi.", "Taxmin"),
+        ],
+    ),
+    topic(
+        5, "Subjunctive — it's time / would rather",
+        "Noreal hozirgi holat",
+        "It's time + past · I'd rather you + past",
+        "Hozir bajarilishi kerak bo‘lgan ish uchun o‘tgan zamon "
+        "shakli: “It's time we left.” — “Ketadigan vaqt bo‘ldi.” "
+        "“I'd rather you didn't smoke.” — “Chekmaganingizni "
+        "afzal ko‘raman.”",
+        [
+            ex("It's time you found a job.", "Ish topadigan vaqting bo‘ldi.", "Turtki"),
+            ex("I'd rather you called me later.", "Keyinroq qo‘ng‘iroq qilganingni afzal ko‘raman.", "Xohish"),
+            ex("It's high time we started.", "Boshlaydigan payt allaqachon bo‘ldi.", "Shoshirish"),
+        ],
+    ),
+    topic(
+        6, "Discourse markers — bog‘lovchi so‘zlar",
+        "Fikrni rasmiy bog‘lash",
+        "nevertheless · consequently · furthermore · in contrast",
+        "Yozma va rasmiy nutqda fikrlarni bog‘laydi: 'nevertheless' "
+        "(shunga qaramay), 'consequently' (natijada), 'furthermore' "
+        "(bundan tashqari). Fikrni tartibli va ishonarli qiladi.",
+        [
+            ex("The plan was risky. Nevertheless, it worked.", "Reja xavfli edi. Shunga qaramay, ishladi.", "Zidlik"),
+            ex("Sales fell; consequently, prices rose.", "Savdo tushdi; natijada narx oshdi.", "Natija"),
+            ex("It is cheap. Furthermore, it is reliable.", "U arzon. Bundan tashqari, ishonchli.", "Qo‘shimcha dalil"),
+        ],
+    ),
+    topic(
+        7, "Emphasis — do / did for emphasis",
+        "Fe’lni ta’kidlash",
+        "I do like it · He did call",
+        "Gapni kuchaytirish uchun fe’l oldiga 'do/does/did' "
+        "qo‘yiladi: “I do understand.” — “Men chindan tushunaman.” "
+        "E’tiroz yoki ishontirishda ta’sirli.",
+        [
+            ex("I do appreciate your help.", "Yordamingizni chindan qadrlayman.", "Minnatdorchilik"),
+            ex("He did warn you.", "U sizni ogohlantirgan edi-ku.", "Eslatib ta’kidlash"),
+            ex("We do need to talk.", "Bizga gaplashish chindan kerak.", "Zarurlikni ta’kidlash"),
+        ],
+    ),
+    topic(
+        8, "Hedging — ehtiyotkor til",
+        "Fikrni yumshoq va ehtiyotkor aytish",
+        "tend to · appears to · it seems that · somewhat",
+        "Fikrni qat’iy emas, yumshoq aytish uchun: “Prices tend to "
+        "rise.” (odatda oshadi), “It appears to be true.” (rost "
+        "ko‘rinadi). Ilmiy va muloyim muloqotda muhim.",
+        [
+            ex("People tend to forget names.", "Odamlar ismlarni unutishga moyil.", "Umumlashma"),
+            ex("It seems that he was right.", "U haq bo‘lganga o‘xshaydi.", "Ehtiyotkor xulosa"),
+            ex("The results are somewhat surprising.", "Natijalar biroz kutilmagan.", "Yumshatish"),
+        ],
+    ),
+    topic(
+        9, "Relative clauses — reduced & prepositions",
+        "Murakkab va qisqartirilgan nisbiy gaplar",
+        "the man I spoke to · the people living here",
+        "Nisbiy gapni qisqartirish: “the book which is on the table” "
+        "→ “the book on the table”. Predlog oxirida kelishi mumkin: "
+        "“the person I was talking to”. Tabiiy va ixcham ohang.",
+        [
+            ex("The woman living next door is a nurse.", "Yonma-yon yashaydigan ayol — hamshira.", "Qisqartirish"),
+            ex("The man I spoke to was helpful.", "Men gaplashgan odam yordam berdi.", "Predlog oxirida"),
+            ex("The topic we discussed was complex.", "Biz muhokama qilgan mavzu murakkab edi.", "Tasvirlash"),
+        ],
+    ),
+    topic(
+        10, "Nominalisation — fe’lni otga aylantirish",
+        "Rasmiy, yozma uslub",
+        "decide → the decision · fail → the failure",
+        "Fe’l yoki sifatni otga aylantirib, rasmiy va ixcham ifoda "
+        "beradi: “They decided quickly” → “Their quick decision...” "
+        "Ilmiy, rasmiy va akademik matnlarning asosiy belgisi.",
+        [
+            ex("The decision was difficult.", "Qaror qiyin edi.", "Rasmiy ifoda"),
+            ex("His failure taught him a lot.", "Uning muvaffaqiyatsizligi ko‘p narsa o‘rgatdi.", "Umumlashtirish"),
+            ex("The improvement in quality is clear.", "Sifatdagi yaxshilanish aniq.", "Akademik uslub"),
+        ],
+    ),
+]
+
+
 LEVELS = [
     (1, "Beginner", "Boshlang‘ich grammatika: eng zarur qoidalar.", BEGINNER),
     (2, "Elementary", "Keyingi bosqich: o‘tgan zamon, qiyoslash, kelajak.", ELEMENTARY),
+    (3, "Pre-Intermediate", "Shartlar, perfect zamonlar va bog‘langan fikrlar.", PRE_INTERMEDIATE),
+    (4, "Intermediate", "Majhul nisbat, ko‘chirma gap va murakkab zamonlar.", INTERMEDIATE),
+    (5, "Upper-Intermediate", "Aralash shartlar, nozik ma’no va rasmiy bog‘lovchilar.", UPPER_INTERMEDIATE),
+    (6, "Advanced", "Ta’kid, inversiya, ehtiyotkor til va akademik uslub.", ADVANCED),
 ]
 
 

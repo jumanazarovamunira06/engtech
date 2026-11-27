@@ -5,6 +5,7 @@ import {
   Bot,
   CheckCircle2,
   Lightbulb,
+  Mic,
   LoaderCircle,
   Send,
   User,
@@ -121,6 +122,24 @@ function GrammarTopic() {
           {topic && (
             <>
               <section className="space-y-4">
+                <Link
+                  to={`/speaking?grammar=${id}`}
+                  className="flex items-center gap-4 rounded-[20px] border border-[#1769ff] bg-[#1769ff] p-5 text-white shadow-[0_10px_30px_rgba(23,105,255,0.25)] transition hover:bg-[#0758e8] sm:p-6"
+                >
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                    <Mic size={24} />
+                  </span>
+                  <span>
+                    <span className="block font-bold">
+                      Gapirib mashq qilish
+                    </span>
+                    <span className="mt-0.5 block text-sm text-white/85">
+                      SpeakAI bilan ovozli mashq — gaplarni ayting,
+                      ustoz tekshiradi
+                    </span>
+                  </span>
+                </Link>
+
                 <div className="rounded-[20px] border border-[#e5eaf2] bg-white p-5 shadow-[0_6px_22px_rgba(31,54,91,0.04)] sm:p-6">
                   <h2 className="text-lg font-bold">{topic.title}</h2>
                   {topic.pattern && (
@@ -167,7 +186,9 @@ function GrammarTopic() {
                 <div className="border-b border-[#eef1f6] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-bold">
-                      {done ? "Zo‘r! Davom etavering" : "Gap tuzing"}
+                      {done
+                        ? "Zo‘r! Davom etavering"
+                        : "Yoki yozib mashq qiling"}
                     </p>
                     <span className="text-sm font-semibold text-[#667085]">
                       {correct}/{target} to‘g‘ri

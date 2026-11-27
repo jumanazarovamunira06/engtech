@@ -74,10 +74,13 @@ function Speaking() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const lessonId = searchParams.get("lesson")
+  const grammarId = searchParams.get("grammar")
   const requestedMode = searchParams.get("mode")
   const mode = lessonId
     ? "lesson"
-    : requestedMode === "placement"
+    : grammarId
+      ? "grammar"
+      : requestedMode === "placement"
       ? "placement"
       : requestedMode === "stage-exam"
         ? "stage-exam"
@@ -119,6 +122,7 @@ function Speaking() {
   const [userTranscript, setUserTranscript] = useState("")
   const [aiTranscript, setAiTranscript] = useState("")
   const [lesson, setLesson] = useState(null)
+  const [grammarTitle, setGrammarTitle] = useState("")
   const [tasks, setTasks] = useState([])
   const [questions, setQuestions] = useState([])
   const [currentQuestionIndex, setCurrentQuestionIndex] =
@@ -164,11 +168,14 @@ function Speaking() {
     if (mode === "stage-exam") return "Bosqich imtihoni"
     if (lesson?.title) return lesson.title
     if (mode === "lesson") return "Dars"
+    if (mode === "grammar") {
+      return grammarTitle || "Grammatika mashqi"
+    }
     if (isRolePlay) {
       return selectedScenario?.title || "Role play"
     }
     return "Erkin speaking"
-  }, [lesson, mode, isRolePlay, selectedScenario])
+  }, [lesson, mode, isRolePlay, selectedScenario, grammarTitle])
 
   useEffect(() => {
     if (mode !== "free") return
@@ -331,6 +338,25 @@ function Speaking() {
           1,
           examQuestions.length
         ),
+      }
+    }
+
+    if (mode === "grammar") {
+      const response = await api.post(
+        "/grammar/api/speaking/start/",
+        { topic: grammarId }
+      )
+
+      setGrammarTitle(response.data.title || "")
+
+      return {
+        sessionId: response.data.session,
+        coachInstruction: response.data.coach_instruction,
+        initialPrompt:
+          "Start now. Briefly greet the student in Uzbek, " +
+          "explain the grammar point in one or two short " +
+          "sentences with one example, then ask them to SAY " +
+          "their own sentence using it.",
       }
     }
 
@@ -1129,7 +1155,8 @@ function Speaking() {
 
       if (
         mode === "lesson" ||
-        mode === "free"
+        mode === "free" ||
+        mode === "grammar"
       ) {
         await loadSessionFeedback(
           response.data.feedback_created
@@ -1945,7 +1972,7 @@ function ResultPanel({
       : feedback
   const taskResults = lessonResult?.tasks || []
   const feedbackUnavailable =
-    (mode === "lesson" || mode === "free") &&
+    (mode === "lesson" || mode === "free" || mode === "grammar") &&
     !feedback
   // Bosqichli dars baholashi tafsilotlari
   const details =

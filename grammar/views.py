@@ -8,6 +8,11 @@ from rest_framework.views import APIView
 
 from ai_service.services import practice_grammar
 
+from .services import (
+    build_grammar_coach_instruction,
+    start_grammar_speaking,
+)
+
 from .models import (
     GrammarLevel,
     GrammarMessage,
@@ -160,4 +165,27 @@ class GrammarTopicAPIView(APIView):
                 "correct_count": practice.correct_count,
                 "target_correct": TARGET_CORRECT,
             }
+        )
+
+
+class GrammarSpeakingStartAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        topic = get_object_or_404(
+            GrammarTopic,
+            pk=request.data.get("topic"),
+            is_active=True,
+        )
+        session = start_grammar_speaking(request.user, topic)
+
+        return Response(
+            {
+                "session": session.id,
+                "title": topic.title,
+                "coach_instruction": build_grammar_coach_instruction(
+                    request.user, topic
+                ),
+            },
+            status=status.HTTP_201_CREATED,
         )
