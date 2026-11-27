@@ -22,6 +22,11 @@ class GrammarTopic(models.Model):
         related_name="topics",
     )
     number = models.PositiveSmallIntegerField()
+
+    # Daraja ichidagi bo'lim (masalan: "Sentence basics")
+    section_number = models.PositiveSmallIntegerField(default=1)
+    section_title = models.CharField(max_length=150, blank=True)
+
     title = models.CharField(max_length=150)
     summary = models.CharField(max_length=255, blank=True)
 

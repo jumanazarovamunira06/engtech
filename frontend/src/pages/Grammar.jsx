@@ -92,8 +92,10 @@ function Grammar() {
 }
 
 function LevelSection({ level, target, open, onToggle }) {
-  const total = level.topics.length
-  const done = level.topics.filter(
+  const sections = level.sections || []
+  const allTopics = sections.flatMap((section) => section.topics)
+  const total = level.topic_count ?? allTopics.length
+  const done = allTopics.filter(
     (topic) => topic.correct_count >= target
   ).length
 
@@ -143,16 +145,26 @@ function LevelSection({ level, target, open, onToggle }) {
       </button>
 
       {open && (
-        <div className="border-t border-[#eef1f6] px-5 pb-5 pt-4 sm:px-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {level.topics.map((topic) => (
-              <TopicCard
-                key={topic.id}
-                topic={topic}
-                target={target}
-              />
-            ))}
-          </div>
+        <div className="space-y-6 border-t border-[#eef1f6] px-5 pb-6 pt-5 sm:px-6">
+          {sections.map((section) => (
+            <div key={section.number}>
+              <p className="mb-3 flex items-center gap-2 text-sm font-bold text-[#475467]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#eef3ff] text-xs text-[#1769ff]">
+                  {section.number}
+                </span>
+                {section.title}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {section.topics.map((topic) => (
+                  <TopicCard
+                    key={topic.id}
+                    topic={topic}
+                    target={target}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </section>

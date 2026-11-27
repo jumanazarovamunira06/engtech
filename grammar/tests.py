@@ -30,7 +30,9 @@ class GrammarTests(TestCase):
 
     def test_curriculum_lists_all_topics_open(self):
         data = self.client.get("/grammar/api/curriculum/").data
-        topics = data["levels"][0]["topics"]
+        level = data["levels"][0]
+        self.assertEqual(level["topic_count"], 2)
+        topics = level["sections"][0]["topics"]
         self.assertEqual(len(topics), 2)
         # Barcha mavzular ochiq: progress 0 bo'lsa ham ko'rinadi
         self.assertEqual(topics[0]["correct_count"], 0)

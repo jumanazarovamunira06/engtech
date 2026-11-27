@@ -23,17 +23,50 @@ class GrammarTopicListSerializer(serializers.ModelSerializer):
 
 
 class GrammarLevelSerializer(serializers.ModelSerializer):
-    topics = serializers.SerializerMethodField()
+    sections = serializers.SerializerMethodField()
+    topic_count = serializers.SerializerMethodField()
 
     class Meta:
         model = GrammarLevel
-        fields = ("id", "number", "name", "description", "topics")
+        fields = (
+            "id",
+            "number",
+            "name",
+            "description",
+            "topic_count",
+            "sections",
+        )
 
-    def get_topics(self, level):
-        topics = level.topics.filter(is_active=True).order_by("number")
-        return GrammarTopicListSerializer(
-            topics, many=True, context=self.context
-        ).data
+    def get_topic_count(self, level):
+        return level.topics.filter(is_active=True).count()
+
+    def get_sections(self, level):
+        topics = level.topics.filter(is_active=True).order_by(
+            "section_number", "number"
+        )
+
+        sections = []
+
+        for topic in topics:
+            if (
+                not sections
+                or sections[-1]["number"] != topic.section_number
+            ):
+                sections.append(
+                    {
+                        "number": topic.section_number,
+                        "title": topic.section_title,
+                        "topics": [],
+                    }
+                )
+
+            sections[-1]["topics"].append(
+                GrammarTopicListSerializer(
+                    topic, context=self.context
+                ).data
+            )
+
+        return sections
 
 
 class GrammarTopicDetailSerializer(serializers.ModelSerializer):
