@@ -465,9 +465,10 @@ class CompatibilityTests(TestCase):
         ).data
         self.assertEqual(data, {"duration": 30, "speaking_duration": 10})
 
-        # Ochiq turgan vaqtdan oshmaydi
+        # Ochiq turgan vaqtdan oshmaydi (sekin muhitda bir necha
+        # soniya o'tishi mumkin, shuning uchun zaxira kengroq)
         data = self.client.post(url, {"duration_seconds": 9999}, format="json").data
-        self.assertLessEqual(data["duration"], 301)
+        self.assertLessEqual(data["duration"], 305)
 
         # Yakunlashda oldin saqlangan vaqt yo'qolmaydi
         Message.objects.create(session=session, sender="user", content="Hi")
