@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Mic,
   PlayCircle,
+  SpellCheck,
   Star,
   Target,
   User,
@@ -351,6 +352,30 @@ function Dashboard() {
           </section>
         )}
 
+        <section className="mt-7 grid gap-4 sm:grid-cols-3">
+          <PracticeCard
+            to="/grammar"
+            icon={SpellCheck}
+            title="Grammatika"
+            text="Qoidalarni hayotiy misollar bilan o‘rganing va gap tuzing"
+            color="bg-[#eef4ff] text-[#1769ff]"
+          />
+          <PracticeCard
+            to="/speaking"
+            icon={Mic}
+            title="Ovozli mashq"
+            text="AI ustoz bilan gaplashib speaking ko‘nikmangizni oshiring"
+            color="bg-emerald-50 text-emerald-600"
+          />
+          <PracticeCard
+            to="/chat"
+            icon={MessageCircle}
+            title="Chatbot"
+            text="Yozma savol bering, ustoz tushuntirib beradi"
+            color="bg-purple-50 text-purple-600"
+          />
+        </section>
+
         <section className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
           <div className="rounded-[24px] border border-[#e5eaf2] bg-white p-7 shadow-[0_8px_30px_rgba(31,54,91,0.05)]">
             <div className="flex items-center justify-between">
@@ -502,6 +527,29 @@ function LessonCard({ lesson, progress }) {
   return (
     <Link to={`/speaking?lesson=${lesson.id}`}>
       {card}
+    </Link>
+  )
+}
+
+function PracticeCard({ to, icon: Icon, title, text, color }) {
+  return (
+    <Link
+      to={to}
+      className="group flex flex-col rounded-[22px] border border-[#e5eaf2] bg-white p-6 shadow-[0_6px_22px_rgba(31,54,91,0.05)] transition hover:-translate-y-0.5 hover:border-[#cbdcff]"
+    >
+      <div className="flex items-center justify-between">
+        <span
+          className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}
+        >
+          <Icon size={21} />
+        </span>
+        <ChevronRight
+          size={18}
+          className="text-[#98a2b3] group-hover:text-[#1769ff]"
+        />
+      </div>
+      <p className="mt-5 text-lg font-bold text-[#182033]">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-[#667085]">{text}</p>
     </Link>
   )
 }
