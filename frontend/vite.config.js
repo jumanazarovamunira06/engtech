@@ -15,7 +15,7 @@ export default defineConfig({
     allowedHosts: [".trycloudflare.com"],
 
     proxy: {
-      "^/(users|chat|ai|levels|roleplay|analytics|common|api|media)/": {
+      "^/(users|chat|ai|levels|roleplay|grammar|analytics|common|api|media)/": {
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
       },

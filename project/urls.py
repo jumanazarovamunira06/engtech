@@ -32,6 +32,7 @@ urlpatterns = [
     path("ai/", include("ai_service.urls")),
     path('levels/', include('levels.urls')),
     path('roleplay/', include('roleplay.urls')),
+    path('grammar/', include('grammar.urls')),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('analytics/', include('analytics.urls')),

@@ -15,6 +15,8 @@ import Profile from "./pages/Profile"
 import History from "./pages/History"
 import Lessons from "./pages/Lessons"
 import Chat from "./pages/Chat"
+import Grammar from "./pages/Grammar"
+import GrammarTopic from "./pages/GrammarTopic"
 import ProtectedRoute from "./components/ProtectedRoute"
 
 function App() {
@@ -78,6 +80,24 @@ function App() {
           element={
             <ProtectedRoute>
               <Chat />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/grammar"
+          element={
+            <ProtectedRoute>
+              <Grammar />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/grammar/:id"
+          element={
+            <ProtectedRoute>
+              <GrammarTopic />
             </ProtectedRoute>
           }
         />

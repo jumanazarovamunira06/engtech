@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'ai_service',
     'corsheaders',
     'roleplay',
+    'grammar',
 ]
 
 MIDDLEWARE = [

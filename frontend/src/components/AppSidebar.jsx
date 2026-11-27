@@ -2,6 +2,7 @@ import { Link } from "react-router-dom"
 import {
   BarChart3,
   BookOpen,
+  SpellCheck,
   Bot,
   Flame,
   History,
@@ -22,6 +23,12 @@ const navigation = [
     to: "/lessons",
     label: "Darslar",
     icon: BookOpen,
+  },
+  {
+    key: "grammar",
+    to: "/grammar",
+    label: "Grammatika",
+    icon: SpellCheck,
   },
   {
     key: "speaking",
@@ -58,9 +65,9 @@ const navigation = [
 const mobileKeys = new Set([
   "dashboard",
   "lessons",
+  "grammar",
   "speaking",
   "chat",
-  "profile",
 ])
 
 function AppSidebar({ active }) {
@@ -126,7 +133,11 @@ function AppSidebar({ active }) {
             >
               <Icon size={19} />
               <span className="w-full truncate text-center">
-                {label === "Ovozli mashq" ? "Mashq" : label}
+                {label === "Ovozli mashq"
+                  ? "Mashq"
+                  : label === "Grammatika"
+                    ? "Grammar"
+                    : label}
               </span>
             </Link>
           ))}

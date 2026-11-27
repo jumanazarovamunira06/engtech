@@ -15,6 +15,24 @@ def chat_with_ai(
     )
 
 
+def practice_grammar(
+    topic_title,
+    pattern,
+    rule,
+    user_message,
+    conversation_history=None,
+):
+    provider = get_provider()
+
+    return provider.practice_grammar(
+        topic_title=topic_title,
+        pattern=pattern,
+        rule=rule,
+        user_message=user_message,
+        conversation_history=conversation_history,
+    )
+
+
 def evaluate_speaking_session(transcript, level):
     provider = get_provider()
 
