@@ -7,10 +7,12 @@ import {
   ChevronRight,
   Flame,
   Headphones,
+  LoaderCircle,
   LockKeyhole,
   MessageCircle,
   Mic,
   PlayCircle,
+  RotateCcw,
   SpellCheck,
   Star,
   Target,
@@ -120,6 +122,49 @@ function Dashboard() {
     curriculum?.stage?.name ||
     profile.current_stage ||
     "Beginner"
+
+  // Ma'lumot yuklanmaguncha yoki yuklanmay qolganda soxta zaxira
+  // qiymatlarni ("Beginner", "o'quvchi") ko'rsatmaymiz.
+  if (loading && !data) {
+    return (
+      <div className="min-h-screen bg-[#f6f8fc] text-[#172033] lg:pl-64">
+        <AppSidebar active="dashboard" />
+        <div className="flex min-h-screen items-center justify-center">
+          <LoaderCircle
+            size={34}
+            className="animate-spin text-[#1769ff]"
+          />
+        </div>
+      </div>
+    )
+  }
+
+  if (!data) {
+    return (
+      <div className="min-h-screen bg-[#f6f8fc] text-[#172033] lg:pl-64">
+        <AppSidebar active="dashboard" />
+        <div className="flex min-h-screen items-center justify-center px-5">
+          <div className="max-w-md rounded-[20px] border border-[#e5eaf2] bg-white p-8 text-center shadow-sm">
+            <p className="text-lg font-bold">
+              Ma’lumotlar yuklanmadi
+            </p>
+            <p className="mt-2 leading-7 text-[#667085]">
+              {error ||
+                "Server hozir band bo‘lishi mumkin. Biroz kutib qayta urinib ko‘ring."}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#1769ff] px-5 py-2.5 font-bold text-white transition hover:bg-[#0758e8]"
+            >
+              <RotateCcw size={17} />
+              Qayta urinish
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] pb-24 text-[#172033] lg:pb-0">
